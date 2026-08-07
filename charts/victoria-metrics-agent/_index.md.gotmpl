@@ -290,6 +290,29 @@ http:
     tlsKeyFile: /path/to/tls.key
 ```
 
+{{ include "chart.migrationPreparations" . }}
+* `mode: daemonSet` isn't used, as it isn't covered by this procedure.
+
+### From chart to operator
+
+{{ include "chart.migrationToOperatorPrepare" (dict "chart" "victoria-metrics-agent" "cr" "vmagent") }}
+
+1. If `mode: statefulSet` is used, add `statefulMode: true` and `statefulStorage` to `cr.yaml`. helm-converter doesn't add them, and without them the operator creates a Deployment and the persistent queue isn't reused.
+
+1. Move scrape configuration from `config` to [scrape objects](https://docs.victoriametrics.com/operator/resources/vmagent/#scraping) or to `spec.inlineScrapeConfig` in `cr.yaml`, as helm-converter doesn't convert it.
+
+{{ include "chart.migrationToOperatorApply" (dict "chart" "victoria-metrics-agent" "cr" "vmagent") }}
+
+### From operator to chart
+
+{{ include "chart.migrationToChartPrepare" (dict "chart" "victoria-metrics-agent" "cr" "vmagent") }}
+
+1. If `statefulMode: true` is used, set `mode: statefulSet` and `persistentVolume.enabled: true` in `values.yaml`, otherwise the chart creates a Deployment and the persistent queue isn't reused.
+
+1. Move scrape configuration to `config` in `values.yaml`, as the chart doesn't read scrape objects.
+
+{{ include "chart.migrationToChartApply" (dict "chart" "victoria-metrics-agent" "cr" "vmagent") }}
+
 ## Parameters
 
 The following tables lists the configurable parameters of the chart and their default values.

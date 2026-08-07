@@ -58,8 +58,38 @@
 ![Reddit](https://img.shields.io/reddit/subreddit-subscribers/VictoriaMetrics?style=flat&label=Join&labelColor=red&logoColor=white&logo=reddit&link=https%3A%2F%2Fwww.reddit.com%2Fr%2FVictoriaMetrics)
 {{ end }}
 
+{{- define "chart.resourceNamingSection" -}}
+(Optional) For new installations set `useLegacyNaming: false` in ``values.yaml`` to use resource names and labels compatible with the [VictoriaMetrics operator](https://docs.victoriametrics.com/operator/).
+This simplifies future migration to operator-managed resources. By default, release-name based naming is used for backward compatibility with existing installations.
+
+```yaml
+useLegacyNaming: false
+{{- if .deploymentMode }}
+server:
+  mode: deployment
+{{- end }}
+```
+{{- if .deploymentMode }}
+
+`server.mode: statefulSet` is not supported with operator-compatible naming, as the VictoriaMetrics operator runs a single-node instance as a Deployment.
+{{- end }}
+
+> [!WARNING]
+> Don't change `useLegacyNaming` for existing installations: resource names, labels and selectors change, so workloads have to be recreated.
+{{- end -}}
+
 {{- define "chart.installSection" -}}
 {{- $chartName := include "chart.name" . }}
+{{- $legacyNaming := false }}
+{{- $deploymentMode := false }}
+{{- range .Values }}
+  {{- if and (eq .Key "useLegacyNaming") (eq (trimAll "`" (default .Default .AutoDefault)) "true") }}
+    {{- $legacyNaming = true }}
+  {{- end }}
+  {{- if eq .Key "server.mode" }}
+    {{- $deploymentMode = true }}
+  {{- end }}
+{{- end }}
 ## How to install
 
 Access a Kubernetes cluster.
@@ -95,6 +125,10 @@ Export default values of `{{ $chartName }}` chart to file `values.yaml`:
     ```
 
 Change the values according to the need of the environment in ``values.yaml`` file.
+{{- if $legacyNaming }}
+
+{{ include "chart.resourceNamingSection" (dict "deploymentMode" $deploymentMode) }}
+{{- end }}
 
 {{- $release := $chartName | replace "-" " " | initials }}
 
@@ -201,6 +235,119 @@ Additional requirements depend on your configuration:
 For installation instructions, refer to the official documentation:
 * [Installing Helm](https://helm.sh/docs/intro/install/)
 * [Installing kubectl](https://kubernetes.io/docs/tasks/tools/install-kubectl/)
+{{- end -}}
+
+{{- define "chart.migrationPreparations" -}}
+## Migration to and from the VictoriaMetrics operator
+
+Resources of this chart can be handed over to the [VictoriaMetrics operator](https://docs.victoriametrics.com/operator/) and back.
+Services and persistent volume claims are kept, so no data has to be copied. Pods are restarted.
+
+> [!WARNING]
+> Back up data and try the procedure on a non-production release first.
+
+### Migration preparations
+
+Commands below use `RELEASE` and `NAMESPACE` variables, set them to the release name and namespace:
+
+```console
+export RELEASE=<release> NAMESPACE=<namespace>
+```
+
+Make sure that:
+
+* The custom resource has the same name and namespace as the Helm release.
+* The [VictoriaMetrics operator](https://docs.victoriametrics.com/operator/setup/) is installed and watches the release namespace.
+* Helm 3.17+, `kubectl` and `jq` are installed.
+
+Disruptive parameters, which must be set when the chart is installed. Changing them later leads to an outage and data loss:
+
+* `useLegacyNaming: false` is set.
+* `fullnameOverride` is not set.
+{{- end -}}
+
+{{- define "chart.migrationToOperatorPrepare" -}}
+1. Complete [migration preparations](#migration-preparations).
+
+1. Save values and manifests of the release:
+
+   ```console
+   helm get values $RELEASE -n $NAMESPACE -o yaml > values.yaml
+   helm get manifest $RELEASE -n $NAMESPACE > manifest.yaml
+   ```
+
+1. Generate the custom resource from `values.yaml` with [helm-converter](https://docs.victoriametrics.com/operator/helm-converter/).
+   Pass `{{ .chart }}` as `-chart`, the release name as `-name` and the release namespace as `-namespace`.
+
+1. Review the generated `cr.yaml`, since it isn't a 1:1 copy of the chart configuration. Check [helm-converter limitations](https://docs.victoriametrics.com/operator/helm-converter/#limitations) and:
+
+   * set the image version to the one used by the release, otherwise the operator applies its own default version;
+   * make sure the storage size and class match the existing persistent volume claims.
+{{- end -}}
+
+{{- define "chart.migrationToOperatorApply" -}}
+1. Delete the Helm release history, so Helm stops managing the resources. Don't run `helm uninstall`, as it deletes them:
+
+   ```console
+   kubectl delete secrets -n $NAMESPACE -l owner=helm,name=$RELEASE
+   ```
+
+1. Create the custom resource and wait until the operator takes the resources over:
+
+   ```console
+   kubectl apply -n $NAMESPACE -f cr.yaml
+   kubectl wait {{ .cr }}/$RELEASE -n $NAMESPACE --for=jsonpath='{.status.updateStatus}'=operational --timeout=10m
+   ```
+
+1. List resources of the chart that the operator didn't take over, such as Ingresses, ServiceMonitors or cluster roles:
+
+   ```console
+   kubectl get -n $NAMESPACE -f manifest.yaml --ignore-not-found -o json | \
+     jq -r '.items[] | select(.kind != "PersistentVolumeClaim" and .metadata.ownerReferences == null) | "\(.kind)/\(.metadata.name)"'
+   ```
+
+   Delete the ones that are no longer needed.
+{{- end -}}
+
+{{- define "chart.migrationToChartPrepare" -}}
+1. Complete [migration preparations](#migration-preparations).
+
+1. Create `values.yaml` manually with settings that match the custom resource, including the image version, storage size and class.
+{{- end -}}
+
+{{- define "chart.migrationToChartApply" -}}
+1. Pause the custom resource and delete it, keeping the resources it owns:
+
+   ```console
+   kubectl patch {{ .cr }} $RELEASE -n $NAMESPACE --type=merge -p '{"spec":{"paused":true}}'
+   kubectl wait {{ .cr }}/$RELEASE -n $NAMESPACE --for=jsonpath='{.status.updateStatus}'=paused --timeout=2m
+   kubectl delete {{ .cr }} $RELEASE -n $NAMESPACE --cascade=orphan
+   ```
+
+   > Don't omit `--cascade=orphan`, otherwise the workloads and Services are deleted together with the custom resource.
+
+1. Delete Deployments and StatefulSets, keeping their pods. Helm can't update immutable StatefulSet fields and leaves containers and volumes added by the operator in place:
+
+   ```console
+   kubectl delete deployments,statefulsets -n $NAMESPACE -l app.kubernetes.io/instance=$RELEASE --cascade=orphan
+   ```
+
+   > Check that the selector doesn't match workloads of other applications.
+
+1. Install the chart over the existing resources:
+
+   ```console
+   helm install $RELEASE vm/{{ .chart }} -n $NAMESPACE -f values.yaml --take-ownership
+   ```
+
+   For Helm 4 add `--force-conflicts`.
+
+1. List resources left by the operator and delete the ones that are no longer needed:
+
+   ```console
+   kubectl get secrets,configmaps,roles,rolebindings,vmservicescrapes -n $NAMESPACE -l app.kubernetes.io/instance=$RELEASE,managed-by=vm-operator -o json | \
+     jq -r '.items[] | select(.metadata.annotations["meta.helm.sh/release-name"] == null) | "\(.kind)/\(.metadata.name)"'
+   ```
 {{- end -}}
 
 {{- define "chart.operatorNote" -}}

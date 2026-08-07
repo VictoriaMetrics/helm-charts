@@ -66,6 +66,36 @@ server:
       tlsKeyFile: /path/to/tls.key
 ```
 
+{{ include "chart.migrationPreparations" . }}
+
+### From chart to operator
+
+{{ include "chart.migrationToOperatorPrepare" (dict "chart" "victoria-metrics-alert" "cr" "vmalert") }}
+
+1. If the bundled Alertmanager is used, helm-converter fails. Set `alertmanager.enabled: false` and `server.notifier.url: http://vmalertmanager-<release>:9093` in `values.yaml`, run helm-converter again and add [VMAlertmanager](https://docs.victoriametrics.com/operator/resources/vmalertmanager/) with the release name to `cr.yaml`.
+
+1. Move rules from `server.configMap` to [VMRule](https://docs.victoriametrics.com/operator/resources/vmrule/), as helm-converter doesn't convert them.
+
+{{ include "chart.migrationToOperatorApply" (dict "chart" "victoria-metrics-alert" "cr" "vmalert") }}
+
+### From operator to chart
+
+{{ include "chart.migrationToChartPrepare" (dict "chart" "victoria-metrics-alert" "cr" "vmalert") }}
+
+1. Move rules from `VMRule` to `server.config.alerts.groups` in `values.yaml`, as the chart doesn't read `VMRule`.
+
+1. If `VMAlertmanager` with the release name is used, set `alertmanager.enabled: true` and `alertmanager.mode: statefulSet` in `values.yaml`, then pause and delete it, keeping the resources it owns:
+
+   ```console
+   kubectl patch vmalertmanager $RELEASE -n $NAMESPACE --type=merge -p '{"spec":{"paused":true}}'
+   kubectl wait vmalertmanager/$RELEASE -n $NAMESPACE --for=jsonpath='{.status.updateStatus}'=paused --timeout=2m
+   kubectl delete vmalertmanager $RELEASE -n $NAMESPACE --cascade=orphan
+   ```
+
+{{ include "chart.migrationToChartApply" (dict "chart" "victoria-metrics-alert" "cr" "vmalert") }}
+
+1. Delete `VMRule` objects that are no longer needed.
+
 ## Parameters
 
 The following tables lists the configurable parameters of the chart and their default values.

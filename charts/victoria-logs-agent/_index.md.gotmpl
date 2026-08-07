@@ -237,6 +237,22 @@ syslog:
 
 {{ include "chart.uninstallSection" . }}
 
+{{ include "chart.migrationPreparations" . }}
+
+### From chart to operator
+
+{{ include "chart.migrationToOperatorPrepare" (dict "chart" "victoria-logs-agent" "cr" "vlagent") }}
+
+1. Append `/insert/native` to `remoteWrite` URLs without a path in `cr.yaml`. The chart appends it, but helm-converter doesn't, and data isn't accepted without it.
+
+{{ include "chart.migrationToOperatorApply" (dict "chart" "victoria-logs-agent" "cr" "vlagent") }}
+
+### From operator to chart
+
+{{ include "chart.migrationToChartPrepare" (dict "chart" "victoria-logs-agent" "cr" "vlagent") }}
+
+{{ include "chart.migrationToChartApply" (dict "chart" "victoria-logs-agent" "cr" "vlagent") }}
+
 ## Parameters
 
 The following tables lists the configurable parameters of the chart and their default values.

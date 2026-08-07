@@ -63,6 +63,28 @@ vminsert:
       tlsKeyFile: /path/to/tls.key
 ```
 
+{{ include "chart.migrationPreparations" . }}
+
+### From chart to operator
+
+{{ include "chart.migrationToOperatorPrepare" (dict "chart" "victoria-metrics-cluster" "cr" "vmcluster") }}
+
+1. Make sure that vmselect, vminsert and vmstorage image versions set in `cr.yaml` have `-cluster` suffix.
+
+{{ include "chart.migrationToOperatorApply" (dict "chart" "victoria-metrics-cluster" "cr" "vmcluster") }}
+
+1. If `vmselect.mode: deployment` was used, delete the old vmselect Deployment.
+
+### From operator to chart
+
+{{ include "chart.migrationToChartPrepare" (dict "chart" "victoria-metrics-cluster" "cr" "vmcluster") }}
+
+1. Make sure that vmselect, vminsert and vmstorage image versions set in `values.yaml` have `-cluster` suffix.
+
+{{ include "chart.migrationToChartApply" (dict "chart" "victoria-metrics-cluster" "cr" "vmcluster") }}
+
+1. If `vmselect.mode: deployment` is used, delete the old vmselect StatefulSet pods.
+
 ## Parameters
 
 The following tables lists the configurable parameters of the chart and their default values.
