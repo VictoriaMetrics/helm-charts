@@ -1,0 +1,59 @@
+---
+weight: 22
+title: VictoriaMetrics Anomaly Detection MCP
+description: "Deploy the MCP server for AI assistant integration."
+menu:
+  docs:
+    parent: helm
+    weight: 22
+    identifier: helm-victoria-metrics-anomaly-mcp
+url: /helm/victoria-metrics-anomaly-mcp/
+tags:
+  - anomaly-detection
+  - kubernetes
+  - mcp
+  - observability
+  - monitoring
+  - vmanomaly
+---
+{{ template "chart.badges" . }}
+
+{{ template "chart.description" . }}
+
+{{ template "chart.prerequisites" . }}
+
+## Chart Details
+
+This chart will do the following:
+
+* Rollout the [mcp-vmanomaly](https://github.com/VictoriaMetrics/mcp-vmanomaly) server in `http` (Streamable HTTP) or `sse` mode.
+
+## Connecting vmanomaly UI Copilot
+
+[vmanomaly UI Copilot](https://docs.victoriametrics.com/anomaly-detection/ui/#ai-assistance) connects to this server through `VMANOMALY_MCP_SERVER_URL`, which points to the chart service: `http://vmanomalymcp-<release>.<namespace>.svc:8080/mcp`. The MCP server calls back to vmanomaly through `vmanomaly.entrypoint`.
+
+Set `mcp.authToken` to require `Authorization: Bearer <token>` from MCP clients. Keep the token in a Secret and pass a `secretKeyRef`:
+
+```yaml
+vmanomaly:
+  entrypoint: http://vmanomaly-<vmanomaly-release>.<namespace>.svc:8490
+mcp:
+  authToken:
+    secretKeyRef:
+      name: mcp-vmanomaly-auth
+      key: token
+```
+
+Copilot sends this token from vmanomaly releases that support `VMANOMALY_MCP_AUTH_TOKEN` / `VMANOMALY_MCP_AUTH_TOKEN_FILE`; mount the same Secret into the vmanomaly pod and set one of them. With older vmanomaly releases, Copilot cannot send a token: either leave `mcp.authToken` empty and allow only vmanomaly pods with `networkPolicy`, or run a proxy sidecar such as [vmauth](https://docs.victoriametrics.com/victoriametrics/vmauth/) in the vmanomaly pod that adds the header.
+
+{{ include "chart.installSection" . }}
+
+{{ include "chart.uninstallSection" . }}
+
+## Parameters
+
+The following tables lists the configurable parameters of the chart and their default values.
+
+Change the values according to the need of the environment in ``victoria-metrics-anomaly-mcp/values.yaml`` file.
+
+{{ template "chart.valuesTableHtml" . }}
