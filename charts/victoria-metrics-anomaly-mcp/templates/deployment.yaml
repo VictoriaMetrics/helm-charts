@@ -1,5 +1,7 @@
 {{- if eq .Values.mcp.mode "stdio" }}
 {{- fail "mcp.mode=stdio is not supported in Kubernetes deployments. Use 'sse' or 'http' instead." }}
+{{- else if not (has .Values.mcp.mode (list "http" "sse")) }}
+{{- fail (printf "mcp.mode=%q is not supported. Use 'http' or 'sse'." (toString .Values.mcp.mode)) }}
 {{- end }}
 {{- if .Values.mcp.authToken }}
 {{- range .Values.mcp.passthroughHeaders }}
@@ -39,14 +41,22 @@ spec:
       {{- $_ := unset $ctx "extraAnnotations" }}
       labels:
         {{- include "vm.labels" $ctx | nindent 8 }}
-        {{- with .Values.podLabels }}
+        {{- /* selector labels cannot be overridden, or the Deployment and Service stop matching the pods */}}
+        {{- $selector := fromYaml (include "vm.selectorLabels" $ctx) }}
+        {{- $podLabels := dict }}
+        {{- range $key, $value := .Values.podLabels }}
+        {{- if not (hasKey $selector $key) }}
+        {{- $_ := set $podLabels $key $value }}
+        {{- end }}
+        {{- end }}
+        {{- with $podLabels }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
     spec:
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets: {{ toYaml . | nindent 8 }}
       {{- end }}
-      serviceAccountName: {{ tpl ((.Values.serviceAccount).name | default $sa) $ctx }}
+      serviceAccountName: {{ tpl ((.Values.serviceAccount).name | default $sa) . }}
       automountServiceAccountToken: {{ (.Values.serviceAccount).automount | default false }}
       {{- with .Values.podSecurityContext }}
       securityContext: {{ toYaml . | nindent 8 }}

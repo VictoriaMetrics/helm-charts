@@ -15,6 +15,13 @@ metadata:
 spec:
   podSelector:
     matchLabels: {{ include "vm.selectorLabels" $ctx | nindent 6 }}
+  {{- /* without policyTypes, Kubernetes always isolates ingress, so an egress-only policy would block MCP clients */}}
+  {{- $policyTypes := list }}
+  {{- if $np.ingress }}{{ $policyTypes = append $policyTypes "Ingress" }}{{ end }}
+  {{- if $np.egress }}{{ $policyTypes = append $policyTypes "Egress" }}{{ end }}
+  {{- with $policyTypes }}
+  policyTypes: {{ toYaml . | nindent 4 }}
+  {{- end }}
   {{- with $np.ingress }}
   ingress: {{ toYaml . | nindent 4 }}
   {{- end }}

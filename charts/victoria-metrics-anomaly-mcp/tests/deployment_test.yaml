@@ -4,15 +4,21 @@ templates:
 set:
   vmanomaly.entrypoint: http://vmanomaly:8490
 tests:
-  - it: sets replicas by default
+  - it: runs one replica by default
+    asserts:
+      - equal:
+          path: spec.replicas
+          value: 1
+      - notExists:
+          path: spec.strategy
+
+  - it: sets the configured replica count
     set:
       replicaCount: 3
     asserts:
       - equal:
           path: spec.replicas
           value: 3
-      - notExists:
-          path: spec.strategy
 
   - it: omits replicas when HPA is enabled
     set:
@@ -105,8 +111,47 @@ tests:
     set:
       serviceAccount.create: false
     asserts:
-      - exists:
+      - equal:
           path: spec.template.spec.serviceAccountName
+          value: vmanomalymcp-RELEASE-NAME
+
+  - it: renders a templated serviceAccount name
+    set:
+      serviceAccount.name: "{{ .Release.Name }}-sa"
+    asserts:
+      - equal:
+          path: spec.template.spec.serviceAccountName
+          value: RELEASE-NAME-sa
+
+  - it: does not let podLabels override selector labels
+    set:
+      podLabels:
+        app.kubernetes.io/name: other
+        team: anomaly
+    asserts:
+      - equal:
+          path: spec.template.metadata.labels["app.kubernetes.io/name"]
+          value: vmanomalymcp
+      - equal:
+          path: spec.template.metadata.labels.team
+          value: anomaly
+
+  - it: rejects an unsupported MCP mode
+    set:
+      mcp.mode: htp
+    asserts:
+      - failedTemplate:
+          errorMessage: "mcp.mode=\"htp\" is not supported. Use 'http' or 'sse'."
+
+  - it: accepts sse mode
+    set:
+      mcp.mode: sse
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MCP_SERVER_MODE
+            value: sse
 
   - it: omits optional pod and container extras by default
     asserts:

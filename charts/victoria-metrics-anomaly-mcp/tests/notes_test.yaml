@@ -1,0 +1,28 @@
+suite: NOTES
+templates:
+  - NOTES.txt
+set:
+  vmanomaly.entrypoint: http://vmanomaly:8490
+tests:
+  - it: prints the HTTPRoute URL for a path match
+    set:
+      route.enabled: true
+      route.hostnames: [mcp.example.com]
+    asserts:
+      - matchRegexRaw:
+          pattern: Visit http://\$APP_HOSTNAME/ to use your application
+
+  - it: renders for an HTTPRoute match without a path
+    set:
+      route.enabled: true
+      route.hostnames: [mcp.example.com]
+      route.rules:
+        - matches:
+            - headers:
+                - name: x-team
+                  value: anomaly
+    asserts:
+      - matchRegexRaw:
+          pattern: export APP_HOSTNAME=mcp.example.com
+      - notMatchRegexRaw:
+          pattern: Visit http
