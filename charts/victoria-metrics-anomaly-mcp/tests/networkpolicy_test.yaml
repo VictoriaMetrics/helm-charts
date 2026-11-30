@@ -1,0 +1,42 @@
+suite: NetworkPolicy
+templates:
+  - networkpolicy.yaml
+set:
+  vmanomaly.entrypoint: http://vmanomaly:8490
+  networkPolicy.enabled: true
+tests:
+  - it: leaves policyTypes to Kubernetes defaults without rules
+    asserts:
+      - notExists:
+          path: spec.policyTypes
+
+  - it: isolates only egress for an egress-only policy
+    set:
+      networkPolicy.egress:
+        - to:
+            - podSelector:
+                matchLabels:
+                  app: vmanomaly
+    asserts:
+      - equal:
+          path: spec.policyTypes
+          value: [Egress]
+      - notExists:
+          path: spec.ingress
+
+  - it: lists both policy types when both rule sets are set
+    set:
+      networkPolicy.ingress:
+        - from:
+            - podSelector:
+                matchLabels:
+                  app: vmanomaly
+      networkPolicy.egress:
+        - to:
+            - podSelector:
+                matchLabels:
+                  app: vmanomaly
+    asserts:
+      - equal:
+          path: spec.policyTypes
+          value: [Ingress, Egress]

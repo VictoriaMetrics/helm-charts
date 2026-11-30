@@ -13,10 +13,9 @@ metadata:
   annotations: {{ toYaml . | nindent 4 }}
   {{- end }}
 spec:
-  parentRefs:
-    {{- with .Values.route.parentRefs }}
-      {{- toYaml . | nindent 4 }}
-    {{- end }}
+  {{- with .Values.route.parentRefs }}
+  parentRefs: {{ toYaml . | nindent 4 }}
+  {{- end }}
   {{- with .Values.route.hostnames }}
   hostnames: {{ toYaml . | nindent 4 }}
   {{- end }}

@@ -107,3 +107,11 @@ tests:
       - equal:
           path: spec.rules[1].backendRefs[0].weight
           value: 1
+
+  - it: omits parentRefs when none are set
+    set:
+      route.enabled: true
+      route.parentRefs: []
+    asserts:
+      - notExists:
+          path: spec.parentRefs
