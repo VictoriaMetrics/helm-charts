@@ -97,6 +97,9 @@ spec:
   {{- with $certManager.ca.subject }}
   subject: {{ toYaml . | nindent 4 }}
   {{- end }}
+  {{- with $certManager.ca.privateKey }}
+  privateKey: {{ toYaml . | nindent 4 }}
+  {{- end }}
   issuerRef:
     name: {{ $fullname }}-root
   commonName: {{ $certManager.ca.commonName }}
@@ -137,6 +140,9 @@ spec:
   {{- end }}
   {{- with $certManager.cert.subject }}
   subject: {{ toYaml . | nindent 4 }}
+  {{- end }}
+  {{- with $certManager.cert.privateKey }}
+  privateKey: {{ toYaml . | nindent 4 }}
   {{- end }}
   {{- $issuerRef := $certManager.issuer | default dict }}
   {{- if empty $issuerRef }}
