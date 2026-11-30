@@ -431,12 +431,16 @@ admissionWebhooks:
       subject: {}
       duration: 63800h0m0s
       commonName: ca.validation.victoriametrics
+      # -- CA certificate private key options, rendered as `spec.privateKey` of the cert-manager Certificate. Example: `{algorithm: ECDSA, size: 256}`. Cert-manager defaults apply if empty
+      privateKey: {}
     # -- Certificate parameters
     cert:
       secretTemplate: {}
       subject: {}
       duration: 45800h0m0s
       commonName: ""
+      # -- Webhook certificate private key options, rendered as `spec.privateKey` of the cert-manager Certificate. Example: `{algorithm: ECDSA, size: 256}`. Cert-manager defaults apply if empty
+      privateKey: {}
   keepTLSSecret: true
   # tls specifies TLS cert/key for the webhook
   tls:

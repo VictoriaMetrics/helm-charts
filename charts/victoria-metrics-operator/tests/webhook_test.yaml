@@ -1,0 +1,52 @@
+suite: webhook cert-manager certificates
+templates:
+  - webhook.yaml
+release:
+  name: vm
+tests:
+  - it: should not render privateKey by default
+    set:
+      admissionWebhooks:
+        certManager:
+          enabled: true
+    asserts:
+      - hasDocuments:
+          count: 5
+      - notExists:
+          path: spec.privateKey
+        documentSelector:
+          path: kind
+          value: Certificate
+          matchMany: true
+  - it: should render privateKey for CA and webhook certificates
+    set:
+      admissionWebhooks:
+        certManager:
+          enabled: true
+          ca:
+            privateKey:
+              algorithm: ECDSA
+              size: 256
+          cert:
+            privateKey:
+              algorithm: ECDSA
+              size: 384
+              rotationPolicy: Always
+    asserts:
+      - equal:
+          path: spec.privateKey
+          value:
+            algorithm: ECDSA
+            size: 256
+        documentSelector:
+          path: metadata.name
+          value: vm-victoria-metrics-operator-root-ca
+      - equal:
+          path: spec.privateKey
+          value:
+            algorithm: ECDSA
+            size: 384
+            rotationPolicy: Always
+        documentSelector:
+          path: metadata.name
+          value: vm-victoria-metrics-operator-validation
