@@ -192,6 +192,33 @@ collector:
   excludeFilter: "kubernetes.pod_annotations.victoriametrics.com/vlagent/exclude:=true"
 ```
 
+### Multiple DaemonSets on the same node
+
+To run several collectors on the same node, install the chart several times under different release names.
+Each installation must use its own `extraArgs.tmpDataPath` and its own `collector.excludeFilter`,
+so installations don't share state and don't collect the same logs twice:
+
+```yaml
+# values-team-a.yaml
+extraArgs:
+  tmpDataPath: /var/lib/vl-collector-team-a
+collector:
+  excludeFilter: "kubernetes.pod_namespace:!=team-a"
+```
+
+```yaml
+# values-other.yaml
+extraArgs:
+  tmpDataPath: /var/lib/vl-collector-other
+collector:
+  excludeFilter: "kubernetes.pod_namespace:=team-a"
+```
+
+```sh
+helm install vlc-team-a vm/victoria-logs-collector -f values-team-a.yaml
+helm install vlc-other vm/victoria-logs-collector -f values-other.yaml
+```
+
 ### Sending logs to external systems
 
 By default, vlagent uses the native VictoriaLogs protocol.
