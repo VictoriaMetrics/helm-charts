@@ -93,6 +93,21 @@ server:
 
 {{ include "chart.uninstallSection" . }}
 
+{{ include "chart.migrationPreparations" . }}
+* `server.mode: deployment` is set, as the operator runs single-node instances as Deployments.
+
+### From chart to operator
+
+{{ include "chart.migrationToOperatorPrepare" (dict "chart" "victoria-traces-single" "cr" "vtsingle") }}
+
+{{ include "chart.migrationToOperatorApply" (dict "chart" "victoria-traces-single" "cr" "vtsingle") }}
+
+### From operator to chart
+
+{{ include "chart.migrationToChartPrepare" (dict "chart" "victoria-traces-single" "cr" "vtsingle") }}
+
+{{ include "chart.migrationToChartApply" (dict "chart" "victoria-traces-single" "cr" "vtsingle") }}
+
 ## Parameters
 
 The following tables lists the configurable parameters of the chart and their default values.

@@ -237,6 +237,22 @@ Legacy release-name based naming is not supported by this chart.
 
 {{ include "chart.uninstallSection" . }}
 
+{{ include "chart.migrationPreparations" . }}
+
+### From chart to operator
+
+{{ include "chart.migrationToOperatorPrepare" (dict "chart" "victoria-traces-agent" "cr" "vtagent") }}
+
+1. Append `/insert/native` to `remoteWrite` URLs without a path in `cr.yaml`. The chart appends it, but helm-converter doesn't, and data isn't accepted without it.
+
+{{ include "chart.migrationToOperatorApply" (dict "chart" "victoria-traces-agent" "cr" "vtagent") }}
+
+### From operator to chart
+
+{{ include "chart.migrationToChartPrepare" (dict "chart" "victoria-traces-agent" "cr" "vtagent") }}
+
+{{ include "chart.migrationToChartApply" (dict "chart" "victoria-traces-agent" "cr" "vtagent") }}
+
 ## Parameters
 
 The following tables lists the configurable parameters of the chart and their default values.

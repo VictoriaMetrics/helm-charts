@@ -57,6 +57,26 @@ http:
     tlsKeyFile: /path/to/tls.key
 ```
 
+{{ include "chart.migrationPreparations" . }}
+
+### From chart to operator
+
+{{ include "chart.migrationToOperatorPrepare" (dict "chart" "victoria-metrics-auth" "cr" "vmauth") }}
+
+1. Check [VMUser](https://docs.victoriametrics.com/operator/resources/vmuser/) custom resources in `cr.yaml`, which helm-converter generates from `config.users`.
+
+{{ include "chart.migrationToOperatorApply" (dict "chart" "victoria-metrics-auth" "cr" "vmauth") }}
+
+### From operator to chart
+
+{{ include "chart.migrationToChartPrepare" (dict "chart" "victoria-metrics-auth" "cr" "vmauth") }}
+
+1. Move users from `VMUser` to `config.users` in `values.yaml`, as the chart doesn't read `VMUser`.
+
+{{ include "chart.migrationToChartApply" (dict "chart" "victoria-metrics-auth" "cr" "vmauth") }}
+
+1. Delete `VMUser` objects that are no longer needed.
+
 ## Parameters
 
 The following tables lists the configurable parameters of the chart and their default values.

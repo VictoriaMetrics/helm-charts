@@ -397,6 +397,12 @@ remoteWrite:
 
 {{ include "chart.uninstallSection" . }}
 
+## Migration to the VictoriaMetrics operator
+
+In-place migration isn't supported, since the operator uses other names for the collector DaemonSet and other paths for its data on nodes.
+To collect logs with the operator, create [VLAgent](https://docs.victoriametrics.com/operator/resources/vlagent/) with `spec.k8sCollector.enabled: true` and uninstall this chart.
+Read positions and the buffered data aren't moved, so some logs can be lost or collected twice.
+
 ## Parameters
 
 The following tables lists the configurable parameters of the chart and their default values.

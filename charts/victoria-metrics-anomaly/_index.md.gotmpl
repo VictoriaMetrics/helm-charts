@@ -27,6 +27,24 @@ This chart will do the following:
 
 {{ include "chart.uninstallSection" . }}
 
+{{ include "chart.migrationPreparations" . }}
+
+### From chart to operator
+
+{{ include "chart.migrationToOperatorPrepare" (dict "chart" "victoria-metrics-anomaly" "cr" "vmanomaly") }}
+
+1. Fill in `spec.configRawYaml`, `spec.reader`, `spec.writer` and `spec.storage` in `cr.yaml`, as helm-converter doesn't convert `config` and `persistentVolume`.
+
+{{ include "chart.migrationToOperatorApply" (dict "chart" "victoria-metrics-anomaly" "cr" "vmanomaly") }}
+
+### From operator to chart
+
+{{ include "chart.migrationToChartPrepare" (dict "chart" "victoria-metrics-anomaly" "cr" "vmanomaly") }}
+
+1. Move configuration and storage settings from the custom resource to `config` and `persistentVolume` in `values.yaml`.
+
+{{ include "chart.migrationToChartApply" (dict "chart" "victoria-metrics-anomaly" "cr" "vmanomaly") }}
+
 ## Parameters
 
 The following tables lists the configurable parameters of the chart and their default values.
