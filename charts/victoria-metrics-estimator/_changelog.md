@@ -1,6 +1,7 @@
 ---
 weight: 1
 title: CHANGELOG
+description: "Release history for the VictoriaMetrics Estimator Helm chart."
 menu:
   docs:
     parent: helm-victoria-metrics-estimator
