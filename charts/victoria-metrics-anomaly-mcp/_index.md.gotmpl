@@ -44,7 +44,7 @@ mcp:
       key: token
 ```
 
-Copilot sends this token from vmanomaly releases that support `VMANOMALY_MCP_AUTH_TOKEN` / `VMANOMALY_MCP_AUTH_TOKEN_FILE`; mount the same Secret into the vmanomaly pod and set one of them. With older vmanomaly releases, Copilot cannot send a token: either leave `mcp.authToken` empty and allow only vmanomaly pods with `networkPolicy`, or run a proxy sidecar such as [vmauth](https://docs.victoriametrics.com/victoriametrics/vmauth/) in the vmanomaly pod that adds the header.
+From vmanomaly [v1.33.2](https://docs.victoriametrics.com/anomaly-detection/changelog/#v1332), Copilot sends this token: mount the same Secret into the vmanomaly pod and set `VMANOMALY_MCP_AUTH_TOKEN` or `VMANOMALY_MCP_AUTH_TOKEN_FILE`, see [MCP authentication](https://docs.victoriametrics.com/anomaly-detection/ui/#mcp-authentication). With v1.33.1 and earlier, Copilot cannot send a token: either leave `mcp.authToken` empty and allow only vmanomaly pods with `networkPolicy`, or run a proxy sidecar such as [vmauth](https://docs.victoriametrics.com/victoriametrics/vmauth/) in the vmanomaly pod that adds the header.
 
 {{ include "chart.installSection" . }}
 
