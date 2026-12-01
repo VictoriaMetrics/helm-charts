@@ -2,10 +2,13 @@
 
 **Update note 1**: prometheus-node-exporter 6.x renders its default filesystem collector arguments from `prometheus-node-exporter.defaultArgs` and adds `prometheus-node-exporter.extraArgs` after them. If your values set `--collector.filesystem.mount-points-exclude` or `--collector.filesystem.fs-types-exclude` in `prometheus-node-exporter.extraArgs`, move them to `prometheus-node-exporter.defaultArgs`, otherwise node exporter fails to start because of the repeated flags.
 
+**Update note 2**: the sync-job removes the following kube-prometheus dashboards on upgrade, as they are disabled by default now: `apiserver`, `k8s-resources-cluster`, `k8s-resources-namespace`, `k8s-resources-node`, `k8s-resources-nodes-overview`, `k8s-resources-pod`, `k8s-resources-windows-cluster`, `k8s-resources-windows-namespace`, `k8s-resources-windows-pod`, `k8s-resources-workload`, `k8s-resources-workloads-namespace`, `k8s-windows-cluster-rsrc-use`, `k8s-windows-node-rsrc-use`, `node-cluster-rsrc-use`, `node-rsrc-use`, `nodes`, `nodes-aix`, `nodes-darwin`, `persistentvolumesusage`, `prometheus`, `prometheus-remote-write`. `k8s-resources-multicluster` is removed unless multicluster mode is enabled. To keep a dashboard, set `defaultDashboards.dashboards.<name>.enabled: true`.
+
 - bump operator dependency chart to version 0.69.0 (operator v0.76.0). See full changelog [here](https://github.com/VictoriaMetrics/operator/releases/tag/v0.76.0)
 - bump grafana dependency chart to version 14.5.1 (Grafana 13.3.2)
 - bump kube-state-metrics dependency chart to version 9.1.0
 - bump prometheus-node-exporter dependency chart to version 6.0.0 (node exporter v1.13.1). Its default filesystem collector arguments moved from `extraArgs` to `defaultArgs`, see update note 1.
+- disable kube-prometheus dashboards that have no data with this chart (Windows, MacOS, AIX, Prometheus server) or overlap with other default dashboards, and install `k8s-resources-multicluster` dashboard only in multicluster mode, see update note 2. See [#3367](https://github.com/VictoriaMetrics/helm-charts/issues/3367).
 
 ## v0.99.1
 
