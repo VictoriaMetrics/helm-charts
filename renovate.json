@@ -42,9 +42,17 @@
     },
     {
       "customType": "regex",
-      "managerFilePatterns": ["/(^|/)Makefile$/"],
+      "managerFilePatterns": ["/^Makefile$/"],
       "matchStrings": [
-        "# renovate: image=(?<depName>[^\\s]+)\\n(?:HELM_IMAGE|HELM_DOCS_IMAGE|CT_IMAGE) = [^:]+:(?<currentValue>\\S+)"
+        "# renovate: image=(?<depName>[^\\s]+)\\n(?:HELM_IMAGE|CT_IMAGE) = [^:]+:(?<currentValue>\\S+)"
+      ],
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^hack\\/docs\\/Makefile$/"],
+      "matchStrings": [
+        "# renovate: image=(?<depName>[^\\s]+)\\nHELM_DOCS_IMAGE = [^:]+:(?<currentValue>\\S+)"
       ],
       "datasourceTemplate": "docker"
     },
