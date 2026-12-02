@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"log"
 	"maps"
@@ -189,6 +190,7 @@ func reconcileDashboards(ctx context.Context, kube *syncClient, cfg *dashboardsC
 		return fmt.Errorf("list managed resources: %w", err)
 	}
 	seen := make(map[string]bool)
+	var errs []error
 
 	for _, src := range cfg.Sources {
 		raw, ok := rawByURL[src.URL]
@@ -197,7 +199,7 @@ func reconcileDashboards(ctx context.Context, kube *syncClient, cfg *dashboardsC
 		}
 		dashboards, err := parseDashboards(raw, src.URL)
 		if err != nil {
-			log.Printf("parse dashboards from %q: %v", src.URL, err)
+			errs = append(errs, fmt.Errorf("parse dashboards from %q: %w", src.URL, err))
 			continue
 		}
 
@@ -209,13 +211,13 @@ func reconcileDashboards(ctx context.Context, kube *syncClient, cfg *dashboardsC
 			patchDashboard(d, name, dc, common, grafana)
 			data, err := marshalJSON(d)
 			if err != nil {
-				log.Printf("marshal dashboard %q: %v", name, err)
+				errs = append(errs, fmt.Errorf("marshal dashboard %q: %w", name, err))
 				continue
 			}
 			resourceName := clampResourceName(kube.resourcePrefix + "-dashboard-" + name)
 			if useOperator {
 				if err := kube.applyGrafanaDashboard(ctx, resourceName, string(data), grafana.Operator.Spec, cfg.Common.Labels, cfg.Common.Annotations); err != nil {
-					log.Printf("apply grafanadashboard %q: %v", resourceName, err)
+					errs = append(errs, fmt.Errorf("apply grafanadashboard %q: %w", resourceName, err))
 					continue
 				}
 			} else {
@@ -224,7 +226,7 @@ func reconcileDashboards(ctx context.Context, kube *syncClient, cfg *dashboardsC
 					extraLabels[k] = v
 				}
 				if err := kube.applyConfigMap(ctx, resourceName, map[string]string{name + ".json": string(data)}, extraLabels, cfg.Common.Annotations); err != nil {
-					log.Printf("apply configmap %q: %v", resourceName, err)
+					errs = append(errs, fmt.Errorf("apply configmap %q: %w", resourceName, err))
 					continue
 				}
 			}
@@ -233,27 +235,27 @@ func reconcileDashboards(ctx context.Context, kube *syncClient, cfg *dashboardsC
 		}
 	}
 
+	if len(errs) > 0 {
+		return errors.Join(errs...)
+	}
 	if !prune {
 		return nil
 	}
 	for _, name := range existing {
-		if !seen[name] {
-			if useOperator {
-				if err := kube.deleteGrafanaDashboard(ctx, name); err != nil {
-					log.Printf("delete orphaned grafanadashboard %q: %v", name, err)
-				} else {
-					log.Printf("deleted orphaned grafanadashboard %q", name)
-				}
-			} else {
-				if err := kube.deleteConfigMap(ctx, name); err != nil {
-					log.Printf("delete orphaned configmap %q: %v", name, err)
-				} else {
-					log.Printf("deleted orphaned configmap %q", name)
-				}
-			}
+		if seen[name] {
+			continue
 		}
+		kind, deleteFn := "configmap", kube.deleteConfigMap
+		if useOperator {
+			kind, deleteFn = "grafanadashboard", kube.deleteGrafanaDashboard
+		}
+		if err := deleteFn(ctx, name); err != nil {
+			errs = append(errs, fmt.Errorf("delete orphaned %s %q: %w", kind, name, err))
+			continue
+		}
+		log.Printf("deleted orphaned %s %q", kind, name)
 	}
-	return nil
+	return errors.Join(errs...)
 }
 
 func parseDashboards(raw []byte, srcURL string) (map[string]*dashboard, error) {
@@ -272,8 +274,7 @@ func parseDashboards(raw []byte, srcURL string) (map[string]*dashboard, error) {
 				name := strings.TrimSuffix(k, filepath.Ext(k))
 				var d dashboard
 				if err := json.Unmarshal([]byte(v), &d); err != nil {
-					log.Printf("unmarshal dashboard item %q: %v", k, err)
-					continue
+					return nil, fmt.Errorf("unmarshal dashboard item %q: %w", k, err)
 				}
 				result[name] = &d
 			}

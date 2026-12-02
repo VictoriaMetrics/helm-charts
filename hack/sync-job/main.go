@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -90,17 +91,18 @@ func run(ctx context.Context, kube *syncClient, cfg *config, prune bool) error {
 		rawByURL[url] = data
 	}
 
+	var errs []error
 	if len(cfg.Dashboards.Sources) > 0 {
 		if err := reconcileDashboards(ctx, kube, &cfg.Dashboards, cfg.Common, rawByURL, prune); err != nil {
-			return fmt.Errorf("dashboards: %w", err)
+			errs = append(errs, fmt.Errorf("dashboards: %w", err))
 		}
 	}
 	if len(cfg.Rules.Sources) > 0 {
 		if err := reconcileRules(ctx, kube, &cfg.Rules, cfg.Common, rawByURL, prune); err != nil {
-			return fmt.Errorf("rules: %w", err)
+			errs = append(errs, fmt.Errorf("rules: %w", err))
 		}
 	}
-	return nil
+	return errors.Join(errs...)
 }
 
 func fetch(rawURL string) ([]byte, error) {

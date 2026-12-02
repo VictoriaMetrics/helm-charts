@@ -7,7 +7,7 @@ A Go binary that runs as a Kubernetes Job on every Helm install/upgrade. It fetc
 1. **Fetch** — downloads each enabled source URL. Local file paths and HTTP/HTTPS URLs are both supported. HTTP requests are retried up to 3 times with exponential backoff.
 2. **Patch** — rewrites expressions and metadata to match the local cluster: datasource types, cluster label names, runbook/Grafana URLs, and optional namespace filters.
 3. **Apply** — creates or updates ConfigMaps / GrafanaDashboard CRDs / VMRules in the cluster. All managed resources are labelled with `app.kubernetes.io/managed-by=sync-job` and the Helm release name.
-4. **Prune** — when enabled, deletes any previously managed resources that are no longer produced by the current config.
+4. **Prune** — when enabled, deletes any previously managed resources that are no longer produced by the current config. Pruning is skipped when any source fails to parse or any resource fails to apply; the job then exits with an error.
 
 ## Environment variables
 

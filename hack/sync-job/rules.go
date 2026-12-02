@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"maps"
@@ -43,6 +44,7 @@ func reconcileRules(ctx context.Context, kube *syncClient, cfg *rulesConfig, com
 		return fmt.Errorf("list managed vmrules: %w", err)
 	}
 	seen := make(map[string]bool)
+	var errs []error
 
 	for _, src := range cfg.Sources {
 		raw, ok := rawByURL[src.URL]
@@ -51,7 +53,7 @@ func reconcileRules(ctx context.Context, kube *syncClient, cfg *rulesConfig, com
 		}
 		groups, err := parseRuleGroups(raw, src.URL)
 		if err != nil {
-			log.Printf("parse rules from %q: %v", src.URL, err)
+			errs = append(errs, fmt.Errorf("parse rules from %q: %w", src.URL, err))
 			continue
 		}
 		for _, g := range groups {
@@ -81,7 +83,7 @@ func reconcileRules(ctx context.Context, kube *syncClient, cfg *rulesConfig, com
 			maps.Copy(groupDefaults, cfg.Common.Group.Spec.XXX)
 			maps.Copy(groupDefaults, gc.Spec.XXX)
 			if err := kube.applyVMRule(ctx, vmruleName, ruleGroupToSpec(g, groupDefaults), cfg.Common.Labels, cfg.Common.Annotations); err != nil {
-				log.Printf("apply vmrule %q: %v", vmruleName, err)
+				errs = append(errs, fmt.Errorf("apply vmrule %q: %w", vmruleName, err))
 				continue
 			}
 			log.Printf("applied vmrule %q (%d rules)", vmruleName, len(g.Rules))
@@ -89,19 +91,23 @@ func reconcileRules(ctx context.Context, kube *syncClient, cfg *rulesConfig, com
 		}
 	}
 
+	if len(errs) > 0 {
+		return errors.Join(errs...)
+	}
 	if !prune {
 		return nil
 	}
 	for _, name := range existing {
-		if !seen[name] {
-			if err := kube.deleteVMRule(ctx, name); err != nil {
-				log.Printf("delete orphaned vmrule %q: %v", name, err)
-			} else {
-				log.Printf("deleted orphaned vmrule %q", name)
-			}
+		if seen[name] {
+			continue
 		}
+		if err := kube.deleteVMRule(ctx, name); err != nil {
+			errs = append(errs, fmt.Errorf("delete orphaned vmrule %q: %w", name, err))
+			continue
+		}
+		log.Printf("deleted orphaned vmrule %q", name)
 	}
-	return nil
+	return errors.Join(errs...)
 }
 
 func parseRuleGroups(raw []byte, srcURL string) ([]ruleGroup, error) {
