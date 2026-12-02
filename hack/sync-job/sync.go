@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json/v2"
 	"fmt"
 	"io"
 	"log"
@@ -17,6 +18,7 @@ import (
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/clientcmd"
+	"k8s.io/client-go/util/retry"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -122,17 +124,51 @@ func (k *syncClient) applyConfigMap(ctx context.Context, name string, data map[s
 		k.writeManifest(obj)
 		return nil
 	}
-	existing, err := k.cs.CoreV1().ConfigMaps(k.namespace).Get(ctx, name, metav1.GetOptions{})
-	if k8serrors.IsNotFound(err) {
-		_, err = k.cs.CoreV1().ConfigMaps(k.namespace).Create(ctx, cm, metav1.CreateOptions{})
+	client := k.cs.CoreV1().ConfigMaps(k.namespace)
+	return retryOnConflict(func() error {
+		existing, err := client.Get(ctx, name, metav1.GetOptions{})
+		if k8serrors.IsNotFound(err) {
+			cm.ResourceVersion = ""
+			_, err = client.Create(ctx, cm, metav1.CreateOptions{})
+			return err
+		}
+		if err != nil {
+			return err
+		}
+		cm.ResourceVersion = existing.ResourceVersion
+		_, err = client.Update(ctx, cm, metav1.UpdateOptions{})
 		return err
-	}
+	})
+}
+
+func retryOnConflict(fn func() error) error {
+	return retry.OnError(retry.DefaultRetry, func(err error) bool {
+		return k8serrors.IsConflict(err) || k8serrors.IsAlreadyExists(err)
+	}, fn)
+}
+
+func applyUnstructured(ctx context.Context, client dynamic.ResourceInterface, obj *unstructured.Unstructured) error {
+	data, err := json.Marshal(obj.Object)
 	if err != nil {
-		return err
+		return fmt.Errorf("marshal %s %q: %w", obj.GetKind(), obj.GetName(), err)
 	}
-	cm.ResourceVersion = existing.ResourceVersion
-	_, err = k.cs.CoreV1().ConfigMaps(k.namespace).Update(ctx, cm, metav1.UpdateOptions{})
-	return err
+	if err := obj.UnmarshalJSON(data); err != nil {
+		return fmt.Errorf("unmarshal %s %q: %w", obj.GetKind(), obj.GetName(), err)
+	}
+	return retryOnConflict(func() error {
+		existing, err := client.Get(ctx, obj.GetName(), metav1.GetOptions{})
+		if k8serrors.IsNotFound(err) {
+			obj.SetResourceVersion("")
+			_, err = client.Create(ctx, obj, metav1.CreateOptions{})
+			return err
+		}
+		if err != nil {
+			return err
+		}
+		obj.SetResourceVersion(existing.GetResourceVersion())
+		_, err = client.Update(ctx, obj, metav1.UpdateOptions{})
+		return err
+	})
 }
 
 func (k *syncClient) deleteConfigMap(ctx context.Context, name string) error {
@@ -201,17 +237,7 @@ func (k *syncClient) applyGrafanaDashboard(ctx context.Context, name, jsonConten
 		k.writeManifest(obj.Object)
 		return nil
 	}
-	existing, err := k.dyn.Resource(grafanaDashboardGVR).Namespace(k.namespace).Get(ctx, name, metav1.GetOptions{})
-	if k8serrors.IsNotFound(err) {
-		_, err = k.dyn.Resource(grafanaDashboardGVR).Namespace(k.namespace).Create(ctx, obj, metav1.CreateOptions{})
-		return err
-	}
-	if err != nil {
-		return err
-	}
-	obj.SetResourceVersion(existing.GetResourceVersion())
-	_, err = k.dyn.Resource(grafanaDashboardGVR).Namespace(k.namespace).Update(ctx, obj, metav1.UpdateOptions{})
-	return err
+	return applyUnstructured(ctx, k.dyn.Resource(grafanaDashboardGVR).Namespace(k.namespace), obj)
 }
 
 func (k *syncClient) deleteGrafanaDashboard(ctx context.Context, name string) error {
@@ -276,17 +302,7 @@ func (k *syncClient) applyVMRule(ctx context.Context, name string, spec map[stri
 		k.writeManifest(obj.Object)
 		return nil
 	}
-	existing, err := k.dyn.Resource(vmruleGVR).Namespace(k.namespace).Get(ctx, name, metav1.GetOptions{})
-	if k8serrors.IsNotFound(err) {
-		_, err = k.dyn.Resource(vmruleGVR).Namespace(k.namespace).Create(ctx, obj, metav1.CreateOptions{})
-		return err
-	}
-	if err != nil {
-		return err
-	}
-	obj.SetResourceVersion(existing.GetResourceVersion())
-	_, err = k.dyn.Resource(vmruleGVR).Namespace(k.namespace).Update(ctx, obj, metav1.UpdateOptions{})
-	return err
+	return applyUnstructured(ctx, k.dyn.Resource(vmruleGVR).Namespace(k.namespace), obj)
 }
 
 func (k *syncClient) deleteVMRule(ctx context.Context, name string) error {
