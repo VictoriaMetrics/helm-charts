@@ -1,6 +1,7 @@
 # renovate: image=alpine/helm
 HELM_IMAGE = alpine/helm:4.3.2
-HELM_DOCS_IMAGE = local/helm-docs:v1.15.1
+# renovate: image=ghcr.io/norwoodj/helm-docs
+HELM_DOCS_IMAGE = ghcr.io/norwoodj/helm-docs:v1.15.1
 # renovate: image=quay.io/helmpack/chart-testing
 CT_IMAGE = quay.io/helmpack/chart-testing:v3.15.0
 HELM?=helm-docker
@@ -111,15 +112,13 @@ template-local:
 	HELM="helm-local" $(MAKE) template
 
 gen-docs:
-	$(CONTAINER_TOOL) build $(REPODIR)/hack/docs \
-		-t $(HELM_DOCS_IMAGE) && \
 	$(CONTAINER_TOOL) run --rm \
 		$(CONTAINER_USER_OPTION) \
 		--volume "$(REPODIR):/helm-charts$(CONTAINER_VOLUME_OPTION_SUFFIX)" \
 		-w /helm-charts \
-                --entrypoint /bin/helm-docs \
 		$(HELM_DOCS_IMAGE) \
 		-c charts \
+		--skip-version-footer \
 		-t hack/docs/template.tmpl \
 		-t _index.md.gotmpl \
 		-o _index.md
