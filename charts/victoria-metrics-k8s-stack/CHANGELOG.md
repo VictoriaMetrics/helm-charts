@@ -9,6 +9,7 @@
 - bump kube-state-metrics dependency chart to version 9.1.0
 - bump prometheus-node-exporter dependency chart to version 6.0.0 (node exporter v1.13.1). Its default filesystem collector arguments moved from `extraArgs` to `defaultArgs`, see update note 1.
 - disable kube-prometheus dashboards that have no data with this chart (Windows, MacOS, AIX, Prometheus server) or overlap with other default dashboards, and install `k8s-resources-multicluster` dashboard only in multicluster mode, see update note 2. See [#3367](https://github.com/VictoriaMetrics/helm-charts/issues/3367).
+- fixed sync-job deleting a VMRule or dashboard whose update failed. Updates are now retried on conflicts, orphaned resources aren't pruned when any source fails to parse or any resource fails to apply, and the job fails instead of reporting success. See [#3372](https://github.com/VictoriaMetrics/helm-charts/issues/3372).
 
 ## v0.99.1
 
