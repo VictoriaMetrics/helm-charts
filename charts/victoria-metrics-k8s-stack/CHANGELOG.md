@@ -1,5 +1,13 @@
 ## Next release
 
+- TODO
+
+## v0.100.0
+
+**Release date:** 07 Dec 2026
+
+![Helm: v3](https://img.shields.io/badge/Helm-v3.14%2B-informational?color=informational&logo=helm&link=https%3A%2F%2Fgithub.com%2Fhelm%2Fhelm%2Freleases%2Ftag%2Fv3.14.0) ![AppVersion: v1.158.0](https://img.shields.io/badge/v1.158.0-success?logo=VictoriaMetrics&labelColor=gray&link=https%3A%2F%2Fdocs.victoriametrics.com%2Fvictoriametrics%2Fchangelog%2F%23v11580) ![VM Operator: 0.69.0](https://img.shields.io/badge/VM_Operator-0.69.0-success?logo=kubernetes&logoColor=7B3FE4&labelColor=white&link=https%3A%2F%2Fdocs.victoriametrics.com%2Fhelm%2Fvictoria-metrics-operator%2Fchangelog%2F%230690)
+
 **Update note 1**: prometheus-node-exporter 6.x renders its default filesystem collector arguments from `prometheus-node-exporter.defaultArgs` and adds `prometheus-node-exporter.extraArgs` after them. If your values set `--collector.filesystem.mount-points-exclude` or `--collector.filesystem.fs-types-exclude` in `prometheus-node-exporter.extraArgs`, move them to `prometheus-node-exporter.defaultArgs`, otherwise node exporter fails to start because of the repeated flags.
 
 **Update note 2**: the sync-job removes the following kube-prometheus dashboards on upgrade, as they are disabled by default now: `apiserver`, `k8s-resources-cluster`, `k8s-resources-namespace`, `k8s-resources-node`, `k8s-resources-nodes-overview`, `k8s-resources-pod`, `k8s-resources-windows-cluster`, `k8s-resources-windows-namespace`, `k8s-resources-windows-pod`, `k8s-resources-workload`, `k8s-resources-workloads-namespace`, `k8s-windows-cluster-rsrc-use`, `k8s-windows-node-rsrc-use`, `node-cluster-rsrc-use`, `node-rsrc-use`, `nodes`, `nodes-aix`, `nodes-darwin`, `persistentvolumesusage`, `prometheus`, `prometheus-remote-write`. `k8s-resources-multicluster` is removed unless multicluster mode is enabled. To keep a dashboard, set `defaultDashboards.dashboards.<name>.enabled: true`.
