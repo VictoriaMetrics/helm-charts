@@ -152,3 +152,15 @@ tests:
     asserts:
       - failedTemplate:
           errorMessage: "`vmalert.notifierConfig` is not supported with `vmalert.additionalNotifierConfigs`, set notifier settings like `tls_config` in `vmalert.additionalNotifierConfigs` instead"
+
+  - it: renders image.variant into the tag only
+    set:
+      vmalert:
+        spec:
+          image:
+            variant: scratch
+    asserts:
+      - equal:
+          path: spec.image
+          value:
+            tag: 0.1.0-scratch

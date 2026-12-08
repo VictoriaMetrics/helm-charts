@@ -158,3 +158,40 @@ tests:
       - equal:
           path: spec.zones[1].name
           value: eu-west-1
+
+  - it: renders image.variant into the tag only
+    set:
+      vmsingle:
+        enabled: false
+      vmdistributed:
+        enabled: true
+        spec:
+          zoneCommon:
+            vmagent:
+              spec:
+                image:
+                  repository: custom/vmagent
+                  variant: scratch
+            vmcluster:
+              spec:
+                vmselect:
+                  image:
+                    variant: cluster
+            vmsingle:
+              spec:
+                image:
+                  variant: scratch
+    asserts:
+      - equal:
+          path: spec.zoneCommon.vmagent.spec.image
+          value:
+            repository: custom/vmagent
+            tag: 0.1.0-scratch
+      - equal:
+          path: spec.zoneCommon.vmcluster.spec.vmselect.image
+          value:
+            tag: 0.1.0-cluster
+      - equal:
+          path: spec.zoneCommon.vmsingle.spec.image
+          value:
+            tag: 0.1.0-scratch

@@ -137,3 +137,18 @@ tests:
     asserts:
       - notExists:
           path: spec.unauthorizedUserAccessSpec
+
+  - it: renders image.variant into the tag only
+    set:
+      vmauth:
+        enabled: true
+        spec:
+          image:
+            variant: scratch
+            pullPolicy: Always
+    asserts:
+      - equal:
+          path: spec.image
+          value:
+            tag: 0.1.0-scratch
+            pullPolicy: Always

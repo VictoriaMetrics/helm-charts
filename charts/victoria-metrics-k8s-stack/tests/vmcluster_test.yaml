@@ -148,3 +148,66 @@ tests:
     asserts:
       - isNull:
           path: spec.vminsert
+
+  - it: renders image.variant of components and load balancer into the tag only
+    set:
+      global:
+        license:
+          key: test
+      vmsingle:
+        enabled: false
+      vmcluster:
+        enabled: true
+        spec:
+          vmselect:
+            image:
+              variant: cluster
+              repository: custom/vmselect
+          vmstorage:
+            image:
+              tag: v1.2.3
+              variant: cluster
+          requestsLoadBalancer:
+            enabled: true
+            spec:
+              image:
+                variant: scratch
+    asserts:
+      - equal:
+          path: spec.vmselect.image
+          value:
+            repository: custom/vmselect
+            tag: 0.1.0-enterprise-cluster
+      - equal:
+          path: spec.vmstorage.image
+          value:
+            tag: v1.2.3
+      - notExists:
+          path: spec.vminsert.image
+      - equal:
+          path: spec.requestsLoadBalancer.spec.image
+          value:
+            tag: 0.1.0-enterprise-scratch
+
+  - it: selects the enterprise tag for a component with eula in extraArgs
+    set:
+      vmsingle:
+        enabled: false
+      vmcluster:
+        enabled: true
+        spec:
+          vmselect:
+            extraArgs:
+              eula: "true"
+            image:
+              variant: cluster
+          vmstorage:
+            image:
+              variant: cluster
+    asserts:
+      - equal:
+          path: spec.vmselect.image.tag
+          value: 0.1.0-enterprise-cluster
+      - equal:
+          path: spec.vmstorage.image.tag
+          value: 0.1.0-cluster

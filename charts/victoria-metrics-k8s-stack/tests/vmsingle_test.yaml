@@ -125,3 +125,57 @@ tests:
       - equal:
           path: metadata.namespace
           value: metrics
+
+  - it: renders image.variant into the tag only
+    set:
+      vmsingle:
+        spec:
+          image:
+            variant: scratch
+            pullPolicy: Always
+    asserts:
+      - equal:
+          path: spec.image
+          value:
+            tag: 0.1.0-scratch
+            pullPolicy: Always
+
+  - it: prefers explicit image.tag over image.variant
+    set:
+      vmsingle:
+        spec:
+          image:
+            tag: v1.2.3
+            variant: scratch
+    asserts:
+      - equal:
+          path: spec.image
+          value:
+            tag: v1.2.3
+
+  - it: passes global.license.acceptEULA and selects the enterprise tag
+    set:
+      global:
+        license:
+          acceptEULA: true
+    asserts:
+      - equal:
+          path: spec.license
+          value:
+            acceptEULA: true
+      - equal:
+          path: spec.image.tag
+          value: 0.1.0-enterprise
+
+  - it: selects the enterprise tag when eula is set in extraArgs
+    set:
+      vmsingle:
+        spec:
+          extraArgs:
+            eula: "true"
+    asserts:
+      - equal:
+          path: spec.image.tag
+          value: 0.1.0-enterprise
+      - notExists:
+          path: spec.license
