@@ -146,3 +146,24 @@ tests:
       - equal:
           path: spec.port
           value: "8427"
+
+  - it: exposes endpoint variables to a custom spec
+    set:
+      vlsingle:
+        enabled: true
+      internal:
+        vmauth:
+          spec:
+            unauthorizedUserAccessSpec:
+              url_map:
+                - src_paths: ["/select/logsql/.*"]
+                  url_prefix: ["{{ .vl.read.scheme }}://{{ .vl.read.host }}"]
+                - src_paths: ["/.*"]
+                  url_prefix: ["{{ .vm.read.scheme }}://{{ .vm.read.host }}"]
+    asserts:
+      - equal:
+          path: spec.unauthorizedUserAccessSpec.url_map[0].url_prefix[0]
+          value: http://vlsingle-RELEASE-NAME-victoria-metrics-k8s-stack.NAMESPACE.svc.cluster.local.:9428
+      - equal:
+          path: spec.unauthorizedUserAccessSpec.url_map[1].url_prefix[0]
+          value: http://vmsingle-RELEASE-NAME-victoria-metrics-k8s-stack.NAMESPACE.svc.cluster.local.:8428

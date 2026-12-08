@@ -15,23 +15,15 @@ metadata:
 stringData:
   {{- $configs := $app.additionalNotifierConfigs.static_configs | default list -}}
   {{- if (.Values.alertmanager).enabled }}
-    {{- $replicas := ((.Values.alertmanager).spec).replicaCount | int -}}
-    {{- if gt $replicas 0 }}
-      {{- $targets := list -}}
-      {{- $ctx := dict "helm" . "appKey" "alertmanager" }}
-      {{- $_ := set $ctx "appSecure" (not (empty (((.Values.alertmanager).spec).webConfig).tls_server_config)) -}}
-      {{- $_ := set $ctx "appKey" (list "alertmanager" "spec") -}}
-      {{- $_ := set $ctx "kindOverride" "vmalertmanager" -}}
-      {{- $_ := set $ctx "appRoute" ((.Values.alertmanager).spec).routePrefix -}}
-      {{- $_ := set $ctx "style" "managed" -}}
-      {{- range until $replicas -}}
-        {{- $_ := set $ctx "appIdx" . -}}
-        {{- $targets = append $targets (include "vm.url" $ctx) -}}
-        {{- $_ := unset $ctx "appIdx" -}}
-      {{- end }}
-      {{- $configs = append $configs (dict "targets" $targets) -}}
+    {{- $targets := list -}}
+    {{- range $idx := until (((.Values.alertmanager).spec).replicaCount | int) -}}
+      {{- $targets = append $targets (include "vm.stack.alertmanager.url" (dict "helm" $ "appIdx" $idx)) -}}
+    {{- end }}
+    {{- with $targets }}
+      {{- $configs = append $configs (dict "targets" .) -}}
     {{- end }}
   {{- end }}
-  {{- $_ := set $app.additionalNotifierConfigs "static_configs" $configs }}
-  notifier-configs.yaml: |{{ toYaml $app.additionalNotifierConfigs | nindent 4 }}
+  {{- $notifierConfigs := deepCopy $app.additionalNotifierConfigs }}
+  {{- $_ := set $notifierConfigs "static_configs" $configs }}
+  notifier-configs.yaml: |{{ toYaml $notifierConfigs | nindent 4 }}
 {{- end }}

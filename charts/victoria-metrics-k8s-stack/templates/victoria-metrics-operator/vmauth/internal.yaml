@@ -1,12 +1,9 @@
 {{- $app := .Values.vmalert }}
 {{- if $app.enabled }}
-{{- $ctx := dict "helm" . "appKey" (list "internal" "vmauth" "spec") }}
-{{- $_ := set $ctx "fullname" (include "vm.fullname" $ctx) }}
-{{- $vmReadEndpoint := include "vm.prometheus.read" $ctx | fromYaml }}
-{{- $vlReadEndpoint := include "vl.read.endpoint" $ctx | fromYaml }}
+{{- $vmReadEndpoint := include "vm.stack.api.endpoint" (dict "helm" . "product" "vm" "op" "read") | fromYaml }}
+{{- $vlReadEndpoint := include "vm.stack.api.endpoint" (dict "helm" . "product" "vl" "op" "read") | fromYaml }}
 {{- if and $vmReadEndpoint.url $vlReadEndpoint.url }}
-{{- $_ := set $ctx "appKey" (list "internal" "vmauth" "spec") -}}
-{{- $_ := set $ctx "style" "managed" -}}
+{{- $ctx := dict "helm" . "appKey" (list "internal" "vmauth" "spec") "style" "managed" "fullname" (include "vm.fullname" (dict "helm" .)) }}
 {{- $fullname := include "vm.cr.fullname" $ctx }}
 {{- $ns := include "vm.namespace" $ctx }}
 ---

@@ -2,6 +2,9 @@
 
 - do not render `image.variant` into custom resource specs. The variant is still appended to the default image tag, so it can be used without pinning `image.tag`. See [#3377](https://github.com/VictoriaMetrics/helm-charts/issues/3377).
 - added `global.license.acceptEULA`, which is passed to `spec.license.acceptEULA` of all custom resources and selects the enterprise image without a license key. `eula: true` in a component's `spec.extraArgs` selects the enterprise image as well.
+- fixed VMCluster and VMDistributed `clusterVersion` being derived from `vmalert.spec.image` when vmalert is enabled.
+- VMAlertmanager, its config Secret and template ConfigMaps now consistently use the Alertmanager version in the `app.kubernetes.io/version` label.
+- bump common chart version 0.4.5 -> 0.4.7
 
 ## v0.100.0
 

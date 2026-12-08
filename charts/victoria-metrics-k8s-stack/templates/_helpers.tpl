@@ -15,6 +15,14 @@ vm.version.label strips an `@sha256:...` digest from an image tag, so it's safe 
   {{- regexReplaceAll "(.*)(@sha.*)" . "${1}" -}}
 {{- end -}}
 
+{{- define "vm.stack.labels" -}}
+  {{- $labels := include "vm.labels" .ctx | fromYaml -}}
+  {{- with include "vm.versions.resolve" (dict "helm" .ctx.helm "tag" .tag "key" .key) -}}
+    {{- $_ := set $labels "app.kubernetes.io/version" (include "vm.version.label" .) -}}
+  {{- end -}}
+  {{- toYaml $labels -}}
+{{- end -}}
+
 {{- define "vm.stack.image" -}}
   {{- $image := deepCopy (.image | default dict) -}}
   {{- $helm := .helm -}}
@@ -64,107 +72,160 @@ vm.version.label strips an `@sha256:...` digest from an image tag, so it's safe 
   {{- end -}}
 {{- end -}}
 
-{{- define "vm.read.endpoint" -}}
-  {{- $Values := (.helm).Values | default .Values -}}
+{{- define "vm.stack.endpoint" -}}
+  {{- $Values := .helm.Values -}}
+  {{- $product := .product -}}
+  {{- $component := printf "%s%s" $product (ternary "select" "insert" (eq .op "read")) -}}
+  {{- $cluster := index $Values (printf "%scluster" $product) -}}
+  {{- $distributed := index $Values (printf "%sdistributed" $product) | default dict -}}
+  {{- $source := "" -}}
+  {{- $appKey := list -}}
+  {{- if (index $Values (printf "%ssingle" $product)).enabled -}}
+    {{- $source = "single" -}}
+    {{- $appKey = list (printf "%ssingle" $product) "spec" -}}
+  {{- else if and $cluster.enabled (index $cluster.spec $component).enabled -}}
+    {{- $source = "cluster" -}}
+    {{- $appKey = list (printf "%scluster" $product) "spec" $component -}}
+  {{- else if $distributed.enabled -}}
+    {{- $source = "distributed" -}}
+    {{- $appKey = list (printf "%sdistributed" $product) "spec" "vmauth" "spec" -}}
+  {{- end -}}
   {{- $endpoint := dict -}}
-  {{- $_ := set . "style" "managed" -}}
-  {{- if $Values.vmsingle.enabled -}}
-    {{- $_ := set . "appKey" (list "vmsingle" "spec") -}}
-    {{- $_ := set $endpoint "url" (include "vm.url" .) -}}
-  {{- else if and $Values.vmcluster.enabled $Values.vmcluster.spec.vmselect.enabled -}}
-    {{- $_ := set . "appKey" (list "vmcluster" "spec" "vmselect") -}}
-    {{- $_ := set $endpoint "url" (include "vm.url" .) -}}
-  {{- else if $Values.vmdistributed.enabled -}}
-    {{- $_ := set . "appKey" (list "vmdistributed" "spec" "vmauth" "spec") -}}
-    {{- $_ := set $endpoint "url" (include "vm.url" .) -}}
-  {{- else if $Values.external.vm.read.url -}}
-    {{- $endpoint = $Values.external.vm.read -}}
+  {{- if $appKey -}}
+    {{- $endpoint = dict "url" (include "vm.url" (dict "helm" .helm "style" "managed" "appKey" $appKey)) -}}
+  {{- else -}}
+    {{- $external := index (index ($Values.external | default dict) $product | default dict) .op | default dict -}}
+    {{- if $external.url -}}
+      {{- $source = "external" -}}
+      {{- $endpoint = $external -}}
+    {{- end -}}
   {{- end -}}
   {{- with $endpoint -}}
-    {{- toYaml . -}}
-  {{- end -}}
-{{- end }}
-
-{{- define "vm.write.endpoint" -}}
-  {{- $Values := (.helm).Values | default .Values -}}
-  {{- $endpoint := dict -}}
-  {{- $_ := set . "style" "managed" -}}
-  {{- if $Values.vmsingle.enabled -}}
-    {{- $_ := set . "appKey" (list "vmsingle" "spec") -}}
-    {{- $_ := set $endpoint "url" (include "vm.url" .) -}}
-  {{- else if and $Values.vmcluster.enabled $Values.vmcluster.spec.vminsert.enabled -}}
-    {{- $_ := set . "appKey" (list "vmcluster" "spec" "vminsert") -}}
-    {{- $_ := set $endpoint "url" (include "vm.url" .) -}}
-  {{- else if $Values.vmdistributed.enabled -}}
-    {{- $_ := set . "appKey" (list "vmdistributed" "spec" "vmauth" "spec") -}}
-    {{- $_ := set $endpoint "url" (include "vm.url" .) -}}
-  {{- else if $Values.external.vm.write.url -}}
-    {{- $endpoint = $Values.external.vm.write -}}
-  {{- end -}}
-  {{- with $endpoint -}}
-    {{- toYaml . -}}
+    {{- toYaml (dict "source" $source "endpoint" .) -}}
   {{- end -}}
 {{- end -}}
 
-{{- /* vm.prometheus.read appends /select/<tenant>/prometheus to vm.read.endpoint for cluster/distributed deployments */ -}}
-{{- define "vm.prometheus.read" -}}
-  {{- $Values := (.helm).Values | default .Values -}}
-  {{- $endpoint := fromYaml (include "vm.read.endpoint" .) -}}
-  {{- if $endpoint.url -}}
-    {{- if or (and $Values.vmcluster.enabled $Values.vmcluster.spec.vmselect.enabled) $Values.vmdistributed.enabled -}}
-      {{- $tenant := $Values.tenant | default 0 -}}
-      {{- $_ := set $endpoint "url" (printf "%s/select/%d/prometheus" $endpoint.url (int $tenant)) -}}
+{{- define "vm.stack.api.endpoint" -}}
+  {{- $result := include "vm.stack.endpoint" . | fromYaml -}}
+  {{- with $result.endpoint -}}
+    {{- $tenant := int ($.helm.Values.tenant | default 0) -}}
+    {{- $vmSelect := printf "/select/%d/prometheus" $tenant -}}
+    {{- $vmInsert := printf "/insert/%d/prometheus/api/v1/write" $tenant -}}
+    {{- $paths := dict
+      "vm.read.cluster" $vmSelect
+      "vm.read.distributed" $vmSelect
+      "vm.write.single" "/api/v1/write"
+      "vm.write.cluster" $vmInsert
+      "vm.write.distributed" $vmInsert
+      "vl.write.single" "/insert/native"
+      "vl.write.cluster" "/insert/native"
+      "vl.write.distributed" "/insert/native"
+    -}}
+    {{- with index $paths (printf "%s.%s.%s" $.product $.op $result.source) -}}
+      {{- $_ := set $result.endpoint "url" (printf "%s%s" $result.endpoint.url .) -}}
     {{- end -}}
-    {{- toYaml $endpoint -}}
-  {{- end -}}
-{{- end }}
-
-{{- /* vm.prometheus.write appends the prometheus remote-write path to vm.write.endpoint */ -}}
-{{- define "vm.prometheus.write" -}}
-  {{- $Values := (.helm).Values | default .Values -}}
-  {{- $endpoint := fromYaml (include "vm.write.endpoint" .) -}}
-  {{- if $endpoint.url -}}
-    {{- if $Values.vmsingle.enabled -}}
-      {{- $_ := set $endpoint "url" (printf "%s/api/v1/write" $endpoint.url) -}}
-    {{- else if or (and $Values.vmcluster.enabled $Values.vmcluster.spec.vminsert.enabled) $Values.vmdistributed.enabled -}}
-      {{- $tenant := $Values.tenant | default 0 -}}
-      {{- $_ := set $endpoint "url" (printf "%s/insert/%d/prometheus/api/v1/write" $endpoint.url (int $tenant)) -}}
-    {{- end -}}
-    {{- toYaml $endpoint -}}
+    {{- toYaml $result.endpoint -}}
   {{- end -}}
 {{- end -}}
 
-{{- /* VMAlert remotes */ -}}
+{{- define "vm.stack.vmalert.url" -}}
+  {{- if .helm.Values.vmalert.enabled -}}
+    {{- include "vm.url" (dict "helm" .helm "style" "managed" "appKey" (list "vmalert" "spec")) -}}
+  {{- end -}}
+{{- end -}}
+
+{{- define "vm.stack.select.spec" -}}
+  {{- $extraArgs := dict -}}
+  {{- with include "vm.stack.vmalert.url" . -}}
+    {{- $_ := set $extraArgs "vmalert.proxyURL" . -}}
+  {{- end -}}
+  {{- toYaml (dict "extraArgs" $extraArgs) -}}
+{{- end -}}
+
+{{- define "vm.stack.alertmanager.url" -}}
+  {{- $spec := .helm.Values.alertmanager.spec | default dict -}}
+  {{- $ctx := dict
+    "helm" .helm
+    "style" "managed"
+    "appKey" (list "alertmanager" "spec")
+    "kindOverride" "vmalertmanager"
+    "appSecure" (not (empty ($spec.webConfig).tls_server_config))
+    "appRoute" $spec.routePrefix
+  -}}
+  {{- if hasKey . "appIdx" -}}
+    {{- $_ := set $ctx "appIdx" .appIdx -}}
+  {{- end -}}
+  {{- include "vm.url" $ctx -}}
+{{- end -}}
+
+{{- define "vm.stack.auth.endpoints" -}}
+  {{- $endpoints := dict -}}
+  {{- range $product := list "vm" "vl" "vt" -}}
+    {{- $urls := dict -}}
+    {{- range $op := list "read" "write" -}}
+      {{- $args := dict "helm" $.helm "product" $product "op" $op -}}
+      {{- $url := "" -}}
+      {{- if eq $product "vm" -}}
+        {{- $result := include "vm.stack.endpoint" $args | fromYaml -}}
+        {{- $url = ($result.endpoint).url -}}
+        {{- if and $url (eq $result.source "cluster") -}}
+          {{- $url = printf "%s/%s" $url (ternary "select" "insert" (eq $op "read")) -}}
+        {{- end -}}
+      {{- else -}}
+        {{- $url = (include "vm.stack.api.endpoint" $args | fromYaml).url -}}
+      {{- end -}}
+      {{- with $url -}}
+        {{- $_ := set $urls $op (urlParse .) -}}
+      {{- end -}}
+    {{- end -}}
+    {{- $_ := set $endpoints $product $urls -}}
+  {{- end -}}
+  {{- toYaml $endpoints -}}
+{{- end -}}
+
+{{- define "vm.stack.agent.spec" -}}
+  {{- $agent := index .helm.Values (printf "%sagent" .product) -}}
+  {{- $agentSpec := deepCopy ($agent.spec | default dict) -}}
+  {{- $remoteWrites := $agentSpec.remoteWrite | default list -}}
+  {{- with include "vm.stack.api.endpoint" (dict "helm" .helm "product" .product "op" "write") -}}
+    {{- $endpoint := fromYaml . -}}
+    {{- if $remoteWrites -}}
+      {{- $remoteWrites = prepend (rest $remoteWrites) (mergeOverwrite $endpoint (first $remoteWrites)) -}}
+    {{- else -}}
+      {{- $remoteWrites = list $endpoint -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $_ := set $agentSpec "remoteWrite" (concat (deepCopy ($agent.additionalRemoteWrites | default list)) $remoteWrites) -}}
+  {{- with (include "vm.license.global" .) -}}
+    {{- $_ := set $agentSpec "license" (fromYaml .) -}}
+  {{- end -}}
+  {{- toYaml $agentSpec -}}
+{{- end -}}
+
 {{- define "vm.alert.remotes" -}}
-  {{- $ctx := . -}}
-  {{- $Values := (.helm).Values | default .Values -}}
+  {{- $Values := .helm.Values -}}
   {{- $remotes := dict -}}
-  {{- $fullname := include "vm.managed.fullname" . -}}
-  {{- $_ := set $ctx "style" "managed" -}}
-  {{- $vmRemoteWrite := include "vm.prometheus.write" $ctx | fromYaml -}}
+  {{- $remoteWrite := include "vm.stack.api.endpoint" (dict "helm" .helm "product" "vm" "op" "write") | fromYaml -}}
   {{- if and $Values.vmalert.remoteWriteVMAgent $Values.vmagent.enabled -}}
-    {{- $_ := set $ctx "appKey" (list "vmagent" "spec") -}}
-    {{- $vmRemoteWrite = dict "url" (printf "%s/api/v1/write" (include "vm.url" $ctx)) -}}
-    {{- $_ := unset $ctx "appKey" -}}
+    {{- $vmagentURL := include "vm.url" (dict "helm" .helm "style" "managed" "appKey" (list "vmagent" "spec")) -}}
+    {{- $remoteWrite = dict "url" (printf "%s/api/v1/write" $vmagentURL) -}}
   {{- end -}}
-  {{- with $vmRemoteWrite -}}
+  {{- with $remoteWrite -}}
     {{- $_ := set $remotes "remoteWrite" . -}}
   {{- end -}}
-  {{- $vmReadEndpoint := fromYaml (include "vm.prometheus.read" $ctx) -}}
-  {{- $vlReadEndpoint := fromYaml (include "vl.read.endpoint" $ctx) -}}
-  {{- with $vmReadEndpoint -}}
+  {{- $vmRead := include "vm.stack.api.endpoint" (dict "helm" .helm "product" "vm" "op" "read") | fromYaml -}}
+  {{- $vlRead := include "vm.stack.api.endpoint" (dict "helm" .helm "product" "vl" "op" "read") | fromYaml -}}
+  {{- with $vmRead -}}
     {{- $_ := set $remotes "remoteRead" . -}}
   {{- end -}}
-  {{- if and $vmReadEndpoint.url $vlReadEndpoint.url -}}
-    {{- $_ := set $ctx "appKey" (list "internal" "vmauth" "spec") -}}
-    {{- $_ := set $ctx "fullname" (include "vm.fullname" $ctx) -}}
-    {{- $_ := set $remotes "datasource" (dict "url" (include "vm.url" $ctx)) -}}
-    {{- $_ := unset $ctx "appKey" -}}
-    {{- $_ := unset $ctx "fullname" -}}
-  {{- else if $vmReadEndpoint.url -}}
-    {{- $_ := set $remotes "datasource" $vmReadEndpoint -}}
-  {{- else if $vlReadEndpoint.url -}}
-    {{- $_ := set $remotes "datasource" $vlReadEndpoint -}}
+  {{- if and $vmRead.url $vlRead.url -}}
+    {{- $internalCtx := dict "helm" .helm "style" "managed" "appKey" (list "internal" "vmauth" "spec") "fullname" (include "vm.fullname" (dict "helm" .helm)) -}}
+    {{- $internalURL := include "vm.url" $internalCtx -}}
+    {{- $_ := set $remotes "datasource" (dict "url" $internalURL) -}}
+  {{- else if $vmRead.url -}}
+    {{- $_ := set $remotes "datasource" $vmRead -}}
+  {{- else if $vlRead.url -}}
+    {{- $_ := set $remotes "datasource" $vlRead -}}
   {{- end -}}
   {{- if not (($remotes.datasource).url) -}}
     {{- if or (not $Values.vmalert.spec.datasource) (not $Values.vmalert.spec.remoteRead) -}}
@@ -175,22 +236,13 @@ vm.version.label strips an `@sha256:...` digest from an image tag, so it's safe 
     {{- if $Values.vmalert.notifierConfig -}}
       {{- fail "`vmalert.notifierConfig` is not supported with `vmalert.additionalNotifierConfigs`, set notifier settings like `tls_config` in `vmalert.additionalNotifierConfigs` instead" -}}
     {{- end -}}
-    {{- $configName := printf "%s-additional-notifier" $fullname -}}
-    {{- $notifierConfigRef := dict "name" $configName "key" "notifier-configs.yaml" -}}
-    {{- $_ := set $remotes "notifierConfigRef" $notifierConfigRef -}}
+    {{- $configName := printf "%s-additional-notifier" (include "vm.managed.fullname" .) -}}
+    {{- $_ := set $remotes "notifierConfigRef" (dict "name" $configName "key" "notifier-configs.yaml") -}}
   {{- else if $Values.alertmanager.enabled -}}
     {{- $notifiers := list -}}
-    {{- $appSecure := not (empty ((($Values.alertmanager).spec).webConfig).tls_server_config) -}}
-    {{- $_ := set $ctx "appKey" (list "alertmanager" "spec") -}}
-    {{- $_ := set $ctx "kindOverride" "vmalertmanager" -}}
-    {{- $_ := set $ctx "appSecure" $appSecure -}}
-    {{- $_ := set $ctx "appRoute" (($Values.alertmanager).spec).routePrefix -}}
-    {{- $alertManagerReplicas := $Values.alertmanager.spec.replicaCount | default 1 | int -}}
-    {{- range until $alertManagerReplicas -}}
-      {{- $_ := set $ctx "appIdx" . -}}
-      {{- $notifier := mergeOverwrite (deepCopy ($Values.vmalert.notifierConfig | default dict)) (dict "url" (include "vm.url" $ctx)) -}}
-      {{- $notifiers = append $notifiers $notifier -}}
-      {{- $_ := unset $ctx "appIdx" }}
+    {{- range $idx := until ($Values.alertmanager.spec.replicaCount | default 1 | int) -}}
+      {{- $url := include "vm.stack.alertmanager.url" (dict "helm" $.helm "appIdx" $idx) -}}
+      {{- $notifiers = append $notifiers (mergeOverwrite (deepCopy ($Values.vmalert.notifierConfig | default dict)) (dict "url" $url)) -}}
     {{- end }}
     {{- $_ := set $remotes "notifiers" $notifiers -}}
   {{- end -}}
@@ -233,125 +285,51 @@ vm.version.label strips an `@sha256:...` digest from an image tag, so it's safe 
   {{- end -}}
 {{- end -}}
 
-{{- /* VMAlert spec */ -}}
 {{- define "vm.alert.spec" -}}
-  {{- $Values := (.helm).Values | default .Values }}
-  {{- $Chart := (.helm).Chart | default .Chart }}
-  {{- $image := include "vm.cr.image" . | fromYaml }}
+  {{- $Values := .helm.Values }}
   {{- $extraArgs := dict "remoteWrite.disablePathAppend" "true" -}}
-  {{- $fullname := include "vm.managed.fullname" . }}
   {{- if $Values.vmalert.templateFiles -}}
-    {{- $ruleTmpl := printf "/etc/vm/configs/%s-extra-tpl/*.tmpl" $fullname -}}
-    {{- $_ := set $extraArgs "rule.templates" $ruleTmpl -}}
+    {{- $_ := set $extraArgs "rule.templates" (printf "/etc/vm/configs/%s-extra-tpl/*.tmpl" (include "vm.managed.fullname" .)) -}}
   {{- end -}}
-  {{- $vmAlertTemplates := include "vm.alert.templates" . | fromYaml -}}
-  {{- $vmAlertRemotes := include "vm.alert.remotes" . | fromYaml -}}
-  {{- $spec := dict "extraArgs" $extraArgs -}}
+  {{- $defaults := dict "extraArgs" $extraArgs -}}
   {{- with (include "vm.license.global" .) -}}
-    {{- $_ := set $spec "license" (fromYaml .) -}}
+    {{- $_ := set $defaults "license" (fromYaml .) -}}
   {{- end -}}
-  {{- with concat ($vmAlertRemotes.notifiers | default list) ($Values.vmalert.spec.notifiers | default list) }}
-    {{- $_ := set $vmAlertRemotes "notifiers" . }}
+  {{- $remotes := include "vm.alert.remotes" . | fromYaml -}}
+  {{- with concat ($remotes.notifiers | default list) ($Values.vmalert.spec.notifiers | default list) }}
+    {{- $_ := set $remotes "notifiers" . }}
   {{- end }}
-  {{- $spec := deepCopy (omit $Values.vmalert.spec "notifiers") | mergeOverwrite $vmAlertRemotes | mergeOverwrite $vmAlertTemplates | mergeOverwrite $spec }}
+  {{- $templates := include "vm.alert.templates" . | fromYaml -}}
+  {{- $spec := mergeOverwrite $defaults $templates $remotes (deepCopy (omit $Values.vmalert.spec "notifiers")) -}}
   {{- if not (or (hasKey $spec "notifier") (hasKey $spec "notifiers") (hasKey $spec "notifierConfigRef") (hasKey $spec.extraArgs "notifier.blackhole")) }}
     {{- fail "Neither `notifier`, `notifiers` nor `notifierConfigRef` is set for vmalert. If it's intentionally please consider setting `.vmalert.spec.extraArgs.['notifier.blackhole']` to `'true'`"}}
   {{- end }}
-  {{- $output := deepCopy (omit $Values.vmalert.spec "notifiers") | mergeOverwrite $vmAlertRemotes | mergeOverwrite $vmAlertTemplates | mergeOverwrite $spec -}}
   {{- if or $Values.grafana.enabled $Values.external.grafana.host }}
-    {{- if not (index $output.extraArgs "external.alert.source") -}}
+    {{- if not (index $spec.extraArgs "external.alert.source") -}}
       {{- $alertSourceTpl := `{"datasource":%q,"queries":[{"expr":{{"{{"}} .Expr|jsonEscape|queryEscape {{"}}"}},"refId":"A"}],"range":{"from":"{{"{{"}} .ActiveAt.UnixMilli {{"}}"}}","to":"now"}}` -}}
-      {{- $alertSource := "" -}}
-      {{- if $Values.external.grafana.host -}}
-        {{- $alertSource = printf $alertSourceTpl $Values.external.grafana.datasource -}}
-      {{- else -}}
-        {{- $alertSource = printf $alertSourceTpl (index $Values.defaultDatasources.victoriametrics.datasources 0 "name") -}}
+      {{- $datasource := $Values.external.grafana.datasource -}}
+      {{- if not $Values.external.grafana.host -}}
+        {{- $datasource = index $Values.defaultDatasources.victoriametrics.datasources 0 "name" -}}
       {{- end -}}
-      {{- $_ := set $output.extraArgs "external.alert.source" (printf "explore?left=%s" $alertSource) -}}
+      {{- $_ := set $spec.extraArgs "external.alert.source" (printf "explore?left=%s" (printf $alertSourceTpl $datasource)) -}}
     {{- end -}}
-    {{- if not (index $output.extraArgs "external.url") -}}
-      {{- $_ := set $output.extraArgs "external.url" (include "vm-k8s-stack.grafana.addr" .) -}}
+    {{- if not (index $spec.extraArgs "external.url") -}}
+      {{- $_ := set $spec.extraArgs "external.url" (include "vm-k8s-stack.grafana.addr" .) -}}
     {{- end -}}
   {{- end -}}
-  {{- $_ := set $output "image" $image -}}
-  {{- tpl ($output | toYaml) . -}}
+  {{- $_ := set $spec "image" (include "vm.cr.image" . | fromYaml) -}}
+  {{- tpl (toYaml $spec) . -}}
 {{- end -}}
 
-{{- /* VM Agent remoteWrites */ -}}
-{{- /* VMAgent/VLAgent spec. Accepts optional .agentKey and .writeEndpoint on context;
-     defaults to vmagent with vm.prometheus.write when unset. */ -}}
 {{- define "vm.agent.spec" -}}
-  {{- $Values := (.helm).Values | default .Values }}
-  {{- $agentKey := .agentKey | default "vmagent" -}}
-  {{- $agentValues := index $Values $agentKey -}}
-  {{- $image := include "vm.cr.image" . | fromYaml }}
-  {{- $remoteWrites := $agentValues.additionalRemoteWrites | default list }}
-  {{- $rws := $agentValues.spec.remoteWrite | default list }}
-  {{- $writeEndpoint := .writeEndpoint | default (include "vm.prometheus.write" .) -}}
-  {{- with $writeEndpoint -}}
-    {{- if $rws -}}
-      {{- $rws = prepend (slice $rws 1) (mergeOverwrite (fromYaml .) (deepCopy (first $rws))) -}}
-    {{- else -}}
-      {{- $rws = append $rws (fromYaml .) -}}
-    {{- end -}}
-  {{- end -}}
-  {{- $remoteWrites = concat $remoteWrites $rws }}
-  {{- $spec := dict "remoteWrite" $remoteWrites -}}
-  {{- with (include "vm.license.global" .) -}}
-    {{- $_ := set $spec "license" (fromYaml .) -}}
-  {{- end -}}
-  {{- $output := mergeOverwrite (deepCopy $agentValues.spec) (deepCopy $spec) -}}
-  {{- $_ := set $output "image" $image -}}
-  {{- tpl ($output | toYaml) . -}}
-{{- end }}
-
-{{- /* Populates .vm, .vl and .vt on the context with read/write URL components */ -}}
-{{- define "vm.auth.context" -}}
-  {{- $Values := (.helm).Values | default .Values -}}
-  {{- $_ := set . "style" "managed" -}}
-  {{- $vm := dict -}}
-  {{- $vmRead := fromYaml (include "vm.read.endpoint" .) -}}
-  {{- if $vmRead.url -}}
-    {{- $url := urlParse $vmRead.url -}}
-    {{- if and $Values.vmcluster.enabled $Values.vmcluster.spec.vmselect.enabled -}}
-      {{- $_ := set $url "path" (printf "%s/select" $url.path) -}}
-    {{- end -}}
-    {{- $_ := set $vm "read" $url -}}
-  {{- end -}}
-  {{- $vmWrite := fromYaml (include "vm.write.endpoint" .) -}}
-  {{- if $vmWrite.url -}}
-    {{- $url := urlParse $vmWrite.url -}}
-    {{- if and $Values.vmcluster.enabled $Values.vmcluster.spec.vminsert.enabled -}}
-      {{- $_ := set $url "path" (printf "%s/insert" $url.path) -}}
-    {{- end -}}
-    {{- $_ := set $vm "write" $url -}}
-  {{- end -}}
-  {{- $_ := set . "vm" $vm -}}
-  {{- $vl := dict -}}
-  {{- $vlRead := fromYaml (include "vl.read.endpoint" .) -}}
-  {{- if $vlRead.url -}}
-    {{- $_ := set $vl "read" (urlParse $vlRead.url) -}}
-  {{- end -}}
-  {{- $vlWrite := fromYaml (include "vl.write.endpoint" .) -}}
-  {{- if $vlWrite.url -}}
-    {{- $_ := set $vl "write" (urlParse $vlWrite.url) -}}
-  {{- end -}}
-  {{- $_ := set . "vl" $vl -}}
-  {{- $vt := dict -}}
-  {{- $vtRead := fromYaml (include "vt.read.endpoint" .) -}}
-  {{- if $vtRead.url -}}
-    {{- $_ := set $vt "read" (urlParse $vtRead.url) -}}
-  {{- end -}}
-  {{- $vtWrite := fromYaml (include "vt.write.endpoint" .) -}}
-  {{- if $vtWrite.url -}}
-    {{- $_ := set $vt "write" (urlParse $vtWrite.url) -}}
-  {{- end -}}
-  {{- $_ := set . "vt" $vt -}}
+  {{- $spec := include "vm.stack.agent.spec" (dict "helm" .helm "product" "vm") | fromYaml -}}
+  {{- $_ := set $spec "image" (include "vm.cr.image" . | fromYaml) -}}
+  {{- tpl (toYaml $spec) . -}}
 {{- end -}}
 
-{{- /* Default targetRefs for unauthorizedUserAccessSpec */ -}}
 {{- define "vm.auth.targetRefs" -}}
-  {{- $Values := (.helm).Values | default .Values -}}
+  {{- $Values := .helm.Values -}}
+  {{- $endpoints := .endpoints -}}
   {{- $refs := list -}}
   {{- if $Values.vmsingle.enabled -}}
     {{- $ctx := dict "helm" .helm "appKey" (list "vmsingle" "spec") -}}
@@ -361,7 +339,7 @@ vm.version.label strips an `@sha256:...` digest from an image tag, so it's safe 
       {{- $ctx := dict "helm" .helm "appKey" (list "vmcluster" "spec") -}}
       {{- $refs = append $refs (dict "crd" (dict "kind" "VMCluster/vmselect" "name" (include "vm.cr.fullname" $ctx) "namespace" (include "vm.namespace" $ctx))) -}}
     {{- else -}}
-      {{- with .vm.read -}}
+      {{- with ($endpoints.vm).read -}}
         {{- $refs = append $refs (dict "static" (dict "url" (printf "%s/" (urlJoin (omit . "path")))) "paths" (list (printf "%s/.*" .path))) -}}
       {{- end -}}
     {{- end -}}
@@ -369,7 +347,7 @@ vm.version.label strips an `@sha256:...` digest from an image tag, so it's safe 
       {{- $ctx := dict "helm" .helm "appKey" (list "vmcluster" "spec") -}}
       {{- $refs = append $refs (dict "crd" (dict "kind" "VMCluster/vminsert" "name" (include "vm.cr.fullname" $ctx) "namespace" (include "vm.namespace" $ctx))) -}}
     {{- else -}}
-      {{- with .vm.write -}}
+      {{- with ($endpoints.vm).write -}}
         {{- $refs = append $refs (dict "static" (dict "url" (printf "%s/" (urlJoin (omit . "path")))) "paths" (list (printf "%s/.*" .path))) -}}
       {{- end -}}
     {{- end -}}
@@ -377,30 +355,26 @@ vm.version.label strips an `@sha256:...` digest from an image tag, so it's safe 
   {{- toYaml $refs -}}
 {{- end -}}
 
-{{- /* VMAuth spec */ -}}
 {{- define "vm.auth.spec" -}}
-  {{- $Values := (.helm).Values | default .Values }}
-  {{- $image := include "vm.cr.image" . | fromYaml }}
-  {{- include "vm.auth.context" . -}}
-  {{- $spec := deepCopy $Values.vmauth.spec }}
-  {{- if $spec.unauthorizedUserAccessSpec }}
-    {{- if $spec.unauthorizedUserAccessSpec.disabled }}
+  {{- $spec := deepCopy .helm.Values.vmauth.spec }}
+  {{- $endpoints := include "vm.stack.auth.endpoints" . | fromYaml -}}
+  {{- with $spec.unauthorizedUserAccessSpec }}
+    {{- if .disabled }}
       {{- $_ := unset $spec "unauthorizedUserAccessSpec" }}
     {{- else -}}
-      {{- $_ := unset $spec.unauthorizedUserAccessSpec "disabled" }}
-      {{- if not (or $spec.unauthorizedUserAccessSpec.url_map $spec.unauthorizedUserAccessSpec.url_prefix $spec.unauthorizedUserAccessSpec.targetRefs) -}}
-        {{- $targetRefs := fromYamlArray (include "vm.auth.targetRefs" .) -}}
-        {{- if $targetRefs -}}
-          {{- $_ := set $spec.unauthorizedUserAccessSpec "targetRefs" $targetRefs -}}
+      {{- $_ := unset . "disabled" }}
+      {{- if not (or .url_map .url_prefix .targetRefs) -}}
+        {{- with include "vm.auth.targetRefs" (dict "helm" $.helm "endpoints" $endpoints) | fromYamlArray -}}
+          {{- $_ := set $spec.unauthorizedUserAccessSpec "targetRefs" . -}}
         {{- end -}}
       {{- end -}}
     {{- end -}}
   {{- end -}}
-  {{- $_ := set $spec "image" $image -}}
+  {{- $_ := set $spec "image" (include "vm.cr.image" . | fromYaml) -}}
   {{- with (include "vm.license.global" .) -}}
     {{- $_ := set $spec "license" (fromYaml .) -}}
   {{- end -}}
-  {{- tpl (toYaml $spec) . -}}
+  {{- tpl (toYaml $spec) (merge $endpoints .) -}}
 {{- end -}}
 
 {{- /* Alermanager spec */ -}}
@@ -408,7 +382,7 @@ vm.version.label strips an `@sha256:...` digest from an image tag, so it's safe 
   {{- $Values := (.helm).Values | default .Values }}
   {{- $fullname := include "vm.managed.fullname" . -}}
   {{- $app := $Values.alertmanager }}
-  {{- $spec := $app.spec -}}
+  {{- $spec := deepCopy $app.spec -}}
   {{- if and (not $spec.configRawYaml) (not $spec.configSecret) (not $Values.alertmanager.useManagedConfig) -}}
     {{- $_ := set $spec "configSecret" $fullname -}}
   {{- end -}}
@@ -437,44 +411,20 @@ vm.version.label strips an `@sha256:...` digest from an image tag, so it's safe 
   {{- toYaml $spec -}}
 {{- end -}}
 
-{{- /* Single spec */ -}}
 {{- define "vm.single.spec" -}}
-  {{- $Values := (.helm).Values | default .Values }}
-  {{- $Chart := (.helm).Chart | default .Chart }}
-  {{- $image := include "vm.cr.image" . | fromYaml }}
-  {{- $extraArgs := dict -}}
-  {{- $_ := set . "style" "managed" -}}
-  {{- if $Values.vmalert.enabled }}
-    {{- $_ := set . "appKey" (list "vmalert" "spec") }}
-    {{- $_ := set $extraArgs "vmalert.proxyURL" (include "vm.url" .) -}}
-  {{- end -}}
-  {{- $spec := dict "extraArgs" $extraArgs -}}
+  {{- $defaults := include "vm.stack.select.spec" . | fromYaml -}}
   {{- with (include "vm.license.global" .) -}}
-    {{- $_ := set $spec "license" (fromYaml .) -}}
+    {{- $_ := set $defaults "license" (fromYaml .) -}}
   {{- end -}}
-  {{- $output := deepCopy $Values.vmsingle.spec | mergeOverwrite $spec -}}
-  {{- $_ := set $output "image" $image -}}
-  {{- tpl ($output | toYaml) . -}}
+  {{- $spec := mergeOverwrite $defaults (deepCopy .helm.Values.vmsingle.spec) -}}
+  {{- $_ := set $spec "image" (include "vm.cr.image" . | fromYaml) -}}
+  {{- tpl (toYaml $spec) . -}}
 {{- end }}
-
-{{- /* Cluster spec */ -}}
-{{- define "vm.select.spec" -}}
-  {{- $Values := (.helm).Values | default .Values }}
-  {{- $Chart := (.helm).Chart | default .Chart }}
-  {{- $extraArgs := dict -}}
-  {{- $_ := set . "style" "managed" -}}
-  {{- if $Values.vmalert.enabled -}}
-    {{- $_ := set . "appKey" (list "vmalert" "spec") -}}
-    {{- $_ := set $extraArgs "vmalert.proxyURL" (include "vm.url" .) -}}
-  {{- end -}}
-  {{- $spec := dict "extraArgs" $extraArgs -}}
-  {{- toYaml $spec -}}
-{{- end -}}
 
 {{- define "vm.cluster.spec" -}}
   {{- $Values := (.helm).Values | default .Values }}
   {{- $Chart := (.helm).Chart | default .Chart }}
-  {{- $selectSpec := include "vm.select.spec" . | fromYaml -}}
+  {{- $selectSpec := include "vm.stack.select.spec" . | fromYaml -}}
   {{- $clusterSpec := deepCopy $Values.vmcluster.spec -}}
   {{- $clusterSpec = mergeOverwrite (dict "clusterVersion" (printf "%s-cluster" (include "vm.image.tag" .))) $clusterSpec -}}
   {{- with (include "vm.license.global" .) -}}
@@ -498,7 +448,7 @@ vm.version.label strips an `@sha256:...` digest from an image tag, so it's safe 
 {{- define "vm.distributed.spec" -}}
   {{- $Values := (.helm).Values | default .Values }}
   {{- $Chart := (.helm).Chart | default .Chart }}
-  {{- $selectSpec := include "vm.select.spec" . | fromYaml -}}
+  {{- $selectSpec := include "vm.stack.select.spec" . | fromYaml -}}
   {{- $distributedSpec := deepCopy (($Values.vmdistributed).spec | default dict) -}}
   {{- $clusterSpec := deepCopy ((($distributedSpec.zoneCommon).vmcluster).spec | default dict) -}}
   {{- $clusterSpec = mergeOverwrite (dict "clusterVersion" (printf "%s-cluster" (include "vm.image.tag" .))) $clusterSpec -}}
@@ -531,52 +481,27 @@ vm.version.label strips an `@sha256:...` digest from an image tag, so it's safe 
   {{- toString (or (not $ds.plugin) (has $ds.type $installed)) -}}
 {{- end -}}
 
-{{- /* Datasources */ -}}
 {{- define "vm.data.sources" -}}
-  {{- $ctx := . }}
-  {{- $Values := (.helm).Values | default .Values }}
+  {{- $Values := .helm.Values }}
   {{- $datasources := $Values.defaultDatasources.extra | default list -}}
-  {{- $vmReadEndpoint := include "vm.prometheus.read" $ctx -}}
-  {{- $vlReadEndpoint := include "vl.read.endpoint" $ctx -}}
-  {{- $vtReadEndpoint := include "vt.read.endpoint" $ctx -}}
-  {{- if $vmReadEndpoint -}}
-    {{- $readEndpoint := fromYaml $vmReadEndpoint -}}
-    {{- $defaultDatasources := list -}}
-    {{- range $ds := $Values.defaultDatasources.victoriametrics.datasources }}
-      {{- $_ := set $ds "url" $readEndpoint.url -}}
-      {{- $defaultDatasources = append $defaultDatasources $ds -}}
-    {{- end }}
-    {{- $datasources = concat $datasources $defaultDatasources -}}
-  {{- end -}}
-  {{- if $vlReadEndpoint -}}
-    {{- $readEndpoint := fromYaml $vlReadEndpoint -}}
-    {{- $defaultDatasources := list -}}
-    {{- range $ds := $Values.defaultDatasources.victorialogs.datasources }}
-      {{- $_ := set $ds "url" $readEndpoint.url -}}
-      {{- $defaultDatasources = append $defaultDatasources $ds -}}
-    {{- end }}
-    {{- $datasources = concat $datasources $defaultDatasources -}}
-  {{- end -}}
-  {{- if $vtReadEndpoint -}}
-    {{- $readEndpoint := fromYaml $vtReadEndpoint -}}
-    {{- $defaultDatasources := list -}}
-    {{- range $ds := $Values.defaultDatasources.victoriatraces.datasources }}
-      {{- $_ := set $ds "url" (printf "%s/select/jaeger" $readEndpoint.url) -}}
-      {{- $defaultDatasources = append $defaultDatasources $ds -}}
-    {{- end }}
-    {{- $datasources = concat $datasources $defaultDatasources -}}
+  {{- $sources := list
+    (dict "product" "vm" "values" "victoriametrics" "path" "")
+    (dict "product" "vl" "values" "victorialogs" "path" "")
+    (dict "product" "vt" "values" "victoriatraces" "path" "/select/jaeger")
+  -}}
+  {{- range $source := $sources -}}
+    {{- $endpoint := include "vm.stack.api.endpoint" (dict "helm" $.helm "product" $source.product "op" "read") | fromYaml -}}
+    {{- with $endpoint.url -}}
+      {{- $url := printf "%s%s" . $source.path -}}
+      {{- range $ds := (index $Values.defaultDatasources $source.values).datasources -}}
+        {{- $datasources = append $datasources (merge (dict "url" $url) (deepCopy $ds)) -}}
+      {{- end -}}
+    {{- end -}}
   {{- end -}}
   {{- if $Values.alertmanager.enabled -}}
+    {{- $url := include "vm.stack.alertmanager.url" (dict "helm" .helm) -}}
     {{- range $ds := $Values.defaultDatasources.alertmanager.datasources }}
-      {{- $appSecure := not (empty ((($Values.alertmanager).spec).webConfig).tls_server_config) -}}
-      {{- $_ := set $ctx "appKey" (list "alertmanager" "spec") -}}
-      {{- $_ := set $ctx "kindOverride" "vmalertmanager" -}}
-      {{- $_ := set $ctx "style" "managed" -}}
-      {{- $_ := set $ctx "appSecure" $appSecure -}}
-      {{- $_ := set $ctx "appRoute" (($Values.alertmanager).spec).routePrefix -}}
-      {{- $_ := set $ds "url" (include "vm.url" $ctx) -}}
-      {{- $_ := set $ds "type" "alertmanager" -}}
-      {{- $datasources = append $datasources $ds -}}
+      {{- $datasources = append $datasources (merge (dict "url" $url "type" "alertmanager") (deepCopy $ds)) -}}
     {{- end }}
   {{- end -}}
   {{- toYaml (dict "datasources" $datasources) -}}
@@ -610,103 +535,21 @@ vm.version.label strips an `@sha256:...` digest from an image tag, so it's safe 
   {{- include "vm.namespace" (dict "helm" . "appKey" (list "alertmanager" "spec")) -}}
 {{- end -}}
 
-{{- define "vl.read.endpoint" -}}
-  {{- $Values := (.helm).Values | default .Values -}}
-  {{- $endpoint := dict -}}
-  {{- $_ := set . "style" "managed" -}}
-  {{- if $Values.vlsingle.enabled -}}
-    {{- $_ := set . "appKey" (list "vlsingle" "spec") -}}
-    {{- $_ := set $endpoint "url" (include "vm.url" .) -}}
-  {{- else if and $Values.vlcluster.enabled $Values.vlcluster.spec.vlselect.enabled -}}
-    {{- $_ := set . "appKey" (list "vlcluster" "spec" "vlselect") -}}
-    {{- $_ := set $endpoint "url" (include "vm.url" .) -}}
-  {{- else if $Values.vldistributed.enabled -}}
-    {{- $_ := set . "appKey" (list "vldistributed" "spec" "vmauth" "spec") -}}
-    {{- $_ := set $endpoint "url" (include "vm.url" .) -}}
-  {{- else if $Values.external.vl.read.url -}}
-    {{- $_ := set $endpoint "url" ((($Values.external).vl).read).url -}}
-  {{- end -}}
-  {{- with $endpoint -}}
-    {{- toYaml . -}}
-  {{- end -}}
-{{- end }}
-
-{{- define "vl.write.endpoint" -}}
-  {{- $Values := (.helm).Values | default .Values -}}
-  {{- $endpoint := dict -}}
-  {{- $_ := set . "style" "managed" -}}
-  {{- if $Values.vlsingle.enabled -}}
-    {{- $_ := set . "appKey" (list "vlsingle" "spec") -}}
-    {{- $baseURL := include "vm.url" . -}}
-    {{- $_ := set $endpoint "url" (printf "%s/insert/native" $baseURL) -}}
-  {{- else if and $Values.vlcluster.enabled $Values.vlcluster.spec.vlinsert.enabled -}}
-    {{- $_ := set . "appKey" (list "vlcluster" "spec" "vlinsert") -}}
-    {{- $baseURL := include "vm.url" . -}}
-    {{- $_ := set $endpoint "url" (printf "%s/insert/native" $baseURL) -}}
-  {{- else if $Values.vldistributed.enabled -}}
-    {{- $_ := set . "appKey" (list "vldistributed" "spec" "vmauth" "spec") -}}
-    {{- $baseURL := include "vm.url" . -}}
-    {{- $_ := set $endpoint "url" (printf "%s/insert/native" $baseURL) -}}
-  {{- else if $Values.external.vl.write.url -}}
-    {{- $endpoint = $Values.external.vl.write -}}
-  {{- end -}}
-  {{- with $endpoint -}}
-    {{- toYaml . -}}
-  {{- end -}}
-{{- end -}}
-
-{{- /* VLAgent spec */ -}}
 {{- define "vl.agent.spec" -}}
-  {{- $Values := (.helm).Values | default .Values }}
-  {{- $agentValues := $Values.vlagent -}}
-  {{- $remoteWrites := $agentValues.additionalRemoteWrites | default list }}
-  {{- $rws := $agentValues.spec.remoteWrite | default list }}
-  {{- $writeEndpoint := include "vl.write.endpoint" . -}}
-  {{- with $writeEndpoint -}}
-    {{- if $rws -}}
-      {{- $rws = prepend (slice $rws 1) (mergeOverwrite (fromYaml .) (deepCopy (first $rws))) -}}
-    {{- else -}}
-      {{- $rws = append $rws (fromYaml .) -}}
-    {{- end -}}
-  {{- end -}}
-  {{- $remoteWrites = concat $remoteWrites $rws }}
-  {{- $spec := dict "remoteWrite" $remoteWrites -}}
-  {{- with (include "vm.license.global" .) -}}
-    {{- $_ := set $spec "license" (fromYaml .) -}}
-  {{- end -}}
-  {{- $mergedSpec := mergeOverwrite (deepCopy $agentValues.spec) (deepCopy $spec) -}}
-  {{- $_ := include "vm.stack.spec.image" (dict "helm" .helm "spec" $mergedSpec "key" "logs") -}}
-  {{- $mergedSpec | toYaml -}}
-{{- end }}
-
-{{- /* VLSingle spec */ -}}
-{{- define "vl.single.spec" -}}
-  {{- $Values := (.helm).Values | default .Values }}
-  {{- $extraArgs := dict -}}
-  {{- if $Values.vmalert.enabled }}
-    {{- $_ := set . "appKey" (list "vmalert" "spec") }}
-    {{- $_ := set $extraArgs "vmalert.proxyURL" (include "vm.url" .) -}}
-  {{- end -}}
-  {{- $spec := dict "extraArgs" $extraArgs -}}
-  {{- with (include "vm.license.global" .) -}}
-    {{- $_ := set $spec "license" (fromYaml .) -}}
-  {{- end -}}
-  {{- $mergedSpec := deepCopy $Values.vlsingle.spec | mergeOverwrite $spec -}}
-  {{- $_ := include "vm.stack.spec.image" (dict "helm" .helm "spec" $mergedSpec "key" "logs") -}}
-  {{- $mergedSpec | toYaml -}}
-{{- end }}
-
-{{- /* VLCluster select spec */ -}}
-{{- define "vl.select.spec" -}}
-  {{- $Values := (.helm).Values | default .Values }}
-  {{- $extraArgs := dict -}}
-  {{- if $Values.vmalert.enabled -}}
-    {{- $_ := set . "appKey" (list "vmalert" "spec") -}}
-    {{- $_ := set $extraArgs "vmalert.proxyURL" (include "vm.url" .) -}}
-  {{- end -}}
-  {{- $spec := dict "extraArgs" $extraArgs -}}
+  {{- $spec := include "vm.stack.agent.spec" (dict "helm" .helm "product" "vl") | fromYaml -}}
+  {{- $_ := include "vm.stack.spec.image" (dict "helm" .helm "spec" $spec "key" "logs") -}}
   {{- toYaml $spec -}}
-{{- end -}}
+{{- end }}
+
+{{- define "vl.single.spec" -}}
+  {{- $defaults := include "vm.stack.select.spec" . | fromYaml -}}
+  {{- with (include "vm.license.global" .) -}}
+    {{- $_ := set $defaults "license" (fromYaml .) -}}
+  {{- end -}}
+  {{- $spec := mergeOverwrite $defaults (deepCopy .helm.Values.vlsingle.spec) -}}
+  {{- $_ := include "vm.stack.spec.image" (dict "helm" .helm "spec" $spec "key" "logs") -}}
+  {{- toYaml $spec -}}
+{{- end }}
 
 {{- /* VLCluster spec */ -}}
 {{- define "vl.cluster.spec" -}}
@@ -716,7 +559,7 @@ vm.version.label strips an `@sha256:...` digest from an image tag, so it's safe 
     {{- $_ := set $clusterSpec "license" (fromYaml .) -}}
   {{- end -}}
   {{- $_ := include "vm.stack.cluster.images" (dict "helm" .helm "spec" $clusterSpec "components" (list "vlselect" "vlinsert" "vlstorage") "key" "logs") }}
-  {{- $clusterSpec = mergeOverwrite (dict "vlselect" (include "vl.select.spec" . | fromYaml)) $clusterSpec }}
+  {{- $clusterSpec = mergeOverwrite (dict "vlselect" (include "vm.stack.select.spec" . | fromYaml)) $clusterSpec }}
   {{- if not $clusterSpec.vlselect.enabled -}}
     {{- $_ := unset $clusterSpec "vlselect" -}}
   {{- else -}}
@@ -733,7 +576,7 @@ vm.version.label strips an `@sha256:...` digest from an image tag, so it's safe 
 {{- /* VLDistributed spec */ -}}
 {{- define "vl.distributed.spec" -}}
   {{- $Values := (.helm).Values | default .Values }}
-  {{- $selectSpec := include "vl.select.spec" . | fromYaml -}}
+  {{- $selectSpec := include "vm.stack.select.spec" . | fromYaml -}}
   {{- $distributedSpec := deepCopy (($Values.vldistributed).spec | default dict) -}}
   {{- $clusterSpec := deepCopy ((($distributedSpec.zoneCommon).vlcluster).spec | default dict) -}}
   {{- with (include "vm.license.global" .) -}}
@@ -747,42 +590,6 @@ vm.version.label strips an `@sha256:...` digest from an image tag, so it's safe 
   {{- $_ := set $zoneCommon.vlcluster "spec" $clusterSpec }}
   {{- $_ := include "vm.stack.variant.images" (dict "helm" .helm "specs" (list ($zoneCommon.vlagent).spec ($zoneCommon.vlsingle).spec) "key" "logs") }}
   {{- tpl (toYaml $distributedSpec) . -}}
-{{- end -}}
-
-{{- define "vt.read.endpoint" -}}
-  {{- $Values := (.helm).Values | default .Values -}}
-  {{- $endpoint := dict -}}
-  {{- $_ := set . "style" "managed" -}}
-  {{- if $Values.vtsingle.enabled -}}
-    {{- $_ := set . "appKey" (list "vtsingle" "spec") -}}
-    {{- $_ := set $endpoint "url" (include "vm.url" .) -}}
-  {{- else if and $Values.vtcluster.enabled $Values.vtcluster.spec.vtselect.enabled -}}
-    {{- $_ := set . "appKey" (list "vtcluster" "spec" "vtselect") -}}
-    {{- $_ := set $endpoint "url" (include "vm.url" .) -}}
-  {{- else if $Values.external.vt.read.url -}}
-    {{- $_ := set $endpoint "url" ((($Values.external).vt).read).url -}}
-  {{- end -}}
-  {{- with $endpoint -}}
-    {{- toYaml . -}}
-  {{- end -}}
-{{- end }}
-
-{{- define "vt.write.endpoint" -}}
-  {{- $Values := (.helm).Values | default .Values -}}
-  {{- $endpoint := dict -}}
-  {{- $_ := set . "style" "managed" -}}
-  {{- if $Values.vtsingle.enabled -}}
-    {{- $_ := set . "appKey" (list "vtsingle" "spec") -}}
-    {{- $_ := set $endpoint "url" (include "vm.url" .) -}}
-  {{- else if and $Values.vtcluster.enabled $Values.vtcluster.spec.vtinsert.enabled -}}
-    {{- $_ := set . "appKey" (list "vtcluster" "spec" "vtinsert") -}}
-    {{- $_ := set $endpoint "url" (include "vm.url" .) -}}
-  {{- else if $Values.external.vt.write.url -}}
-    {{- $endpoint = $Values.external.vt.write -}}
-  {{- end -}}
-  {{- with $endpoint -}}
-    {{- toYaml . -}}
-  {{- end -}}
 {{- end -}}
 
 {{- /* VTSingle spec */ -}}
@@ -823,9 +630,8 @@ vm.version.label strips an `@sha256:...` digest from an image tag, so it's safe 
   {{- tpl (toYaml $clusterSpec) . -}}
 {{- end -}}
 
-{{- /* targetRefs for internal VMAuth: /select/logsql/.* routes to VL, everything else to VM */ -}}
 {{- define "vm.auth.internal.targetRefs" -}}
-  {{- $Values := (.helm).Values | default .Values -}}
+  {{- $Values := .helm.Values -}}
   {{- $refs := list -}}
   {{- if $Values.vlsingle.enabled -}}
     {{- $ctx := dict "helm" .helm "appKey" (list "vlsingle" "spec") -}}
@@ -834,7 +640,7 @@ vm.version.label strips an `@sha256:...` digest from an image tag, so it's safe 
     {{- $ctx := dict "helm" .helm "appKey" (list "vlcluster" "spec") -}}
     {{- $refs = append $refs (dict "crd" (dict "kind" "VLCluster/vlselect" "name" (include "vm.cr.fullname" $ctx) "namespace" (include "vm.namespace" $ctx)) "paths" (list "/select/logsql/.*")) -}}
   {{- else -}}
-    {{- with .vl.read -}}
+    {{- with (.endpoints.vl).read -}}
       {{- $refs = append $refs (dict "static" (dict "url" (printf "%s/" (urlJoin (omit . "path")))) "paths" (list "/select/logsql/.*")) -}}
     {{- end -}}
   {{- end -}}
@@ -846,7 +652,7 @@ vm.version.label strips an `@sha256:...` digest from an image tag, so it's safe 
     {{- $tenant := $Values.tenant | default 0 -}}
     {{- $refs = append $refs (dict "crd" (dict "kind" "VMCluster/vmselect" "name" (include "vm.cr.fullname" $ctx) "namespace" (include "vm.namespace" $ctx)) "target_path_suffix" (printf "/select/%d/prometheus" (int $tenant)) "paths" (list "/.*")) -}}
   {{- else -}}
-    {{- $vmRead := fromYaml (include "vm.prometheus.read" .) -}}
+    {{- $vmRead := include "vm.stack.api.endpoint" (dict "helm" .helm "product" "vm" "op" "read") | fromYaml -}}
     {{- with $vmRead.url -}}
       {{- $refs = append $refs (dict "static" (dict "url" (printf "%s/" .)) "paths" (list "/.*")) -}}
     {{- end -}}
@@ -854,18 +660,15 @@ vm.version.label strips an `@sha256:...` digest from an image tag, so it's safe 
   {{- toYaml $refs -}}
 {{- end -}}
 
-{{- /* VMAuth spec for routing vmalert: /select/logsql/.* → VL, everything else → VM */ -}}
 {{- define "vm.auth.internal.spec" -}}
-  {{- $Values := (.helm).Values | default .Values -}}
-  {{- include "vm.auth.context" . -}}
-  {{- $spec := deepCopy $Values.internal.vmauth.spec -}}
+  {{- $spec := deepCopy .helm.Values.internal.vmauth.spec -}}
+  {{- $endpoints := include "vm.stack.auth.endpoints" . | fromYaml -}}
   {{- $uaSpec := $spec.unauthorizedUserAccessSpec | default dict -}}
   {{- if not (or $uaSpec.url_map $uaSpec.url_prefix $uaSpec.targetRefs) -}}
-    {{- $targetRefs := fromYamlArray (include "vm.auth.internal.targetRefs" .) -}}
-    {{- if $targetRefs -}}
-      {{- $_ := set $uaSpec "targetRefs" $targetRefs -}}
+    {{- with include "vm.auth.internal.targetRefs" (dict "helm" .helm "endpoints" $endpoints) | fromYamlArray -}}
+      {{- $_ := set $uaSpec "targetRefs" . -}}
     {{- end -}}
   {{- end -}}
   {{- $_ := set $spec "unauthorizedUserAccessSpec" $uaSpec -}}
-  {{- tpl (toYaml $spec) . -}}
+  {{- tpl (toYaml $spec) (merge $endpoints .) -}}
 {{- end -}}
