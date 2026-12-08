@@ -42242,6 +42242,45 @@ entries:
   - annotations:
       artifacthub.io/category: monitoring-logging
       artifacthub.io/changes: |
+        - 'added `license.acceptEULA` and `global.license.acceptEULA`, which pass the `-eula` flag and select the enterprise image without a license key. `eula: true` in a component''s `extraArgs` selects the enterprise image as well. See [#3377](https://github.com/VictoriaMetrics/helm-charts/issues/3377).'
+        - 'added `vm.cr.image` helper, which renders the `image` of a VictoriaMetrics operator custom resource: the computed tag, without `variant` and `registry`, which custom resources don''t support.'
+        - removed the `vm.operator.*` helpers that rendered VictoriaMetrics operator custom resources from chart values, and the `operator.enabled` handling in `vm.useLegacyNaming`. Use [helm-converter](https://docs.victoriametrics.com/operator/helm-converter/) to generate custom resources from chart values.
+      artifacthub.io/license: Apache-2.0
+      artifacthub.io/links: |
+        - name: Sources
+          url: https://github.com/VictoriaMetrics/helm-charts/tree/master/charts/victoria-metrics-common
+        - name: Charts repo
+          url: https://victoriametrics.github.io/helm-charts/
+      artifacthub.io/readme: |
+        # VictoriaMetrics Common Helm chart
+
+        Chart documentation is available [here](https://docs.victoriametrics.com/helm/victoria-metrics-common/).
+        Changelog is [here](https://docs.victoriametrics.com/helm/victoria-metrics-common/changelog/).
+    apiVersion: v2
+    created: "2026-12-08T07:21:30.064839121Z"
+    description: VictoriaMetrics Common - contains shared templates for all Victoria
+      Metrics helm charts
+    digest: 11065126f9531443dd1ded0a919b43204e282a4b858901b8ab05b32e754b981d
+    keywords:
+    - victoriametrics
+    - monitoring
+    - kubernetes
+    - observability
+    - tsdb
+    - metrics
+    - metricsql
+    - timeseries
+    kubeVersion: '>=1.23.0-0'
+    name: victoria-metrics-common
+    sources:
+    - https://github.com/VictoriaMetrics/helm-charts
+    type: library
+    urls:
+    - https://github.com/VictoriaMetrics/helm-charts/releases/download/victoria-metrics-common-0.4.6/victoria-metrics-common-0.4.6.tgz
+    version: 0.4.6
+  - annotations:
+      artifacthub.io/category: monitoring-logging
+      artifacthub.io/changes: |
         - 'with `useLegacyNaming: false` and a known component kind, `vm.selectorLabels` (and therefore `vm.commonLabels` and `vm.podLabels`) now also set `managed-by: vm-operator`, matching the label the VictoriaMetrics operator unconditionally adds to its own selectors. Selector, `serviceName` and `volumeClaimTemplates` are immutable on Deployments/StatefulSets, so without this a chart release could never adopt operator-created workloads in place - only delete and recreate them.'
       artifacthub.io/license: Apache-2.0
       artifacthub.io/links: |
@@ -91864,4 +91903,4 @@ entries:
     urls:
     - https://github.com/VictoriaMetrics/helm-charts/releases/download/victoria-traces-single-0.0.1/victoria-traces-single-0.0.1.tgz
     version: 0.0.1
-generated: "2026-12-07T12:36:43.325053316Z"
+generated: "2026-12-08T07:21:30.067925619Z"
