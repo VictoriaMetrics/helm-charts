@@ -94,6 +94,12 @@ rules:
   rules:             # per-rule overrides keyed by alert or record name
     CPUThrottlingHigh:
       enabled: false
+    kubelet-server-cert-warning:                 # any key, when name is set
+      name: KubeletServerCertificateExpiration   # alert or record name, defaults to the key
+      matchLabels:                               # apply only to rules that have these labels upstream
+        severity: warning
+      spec:
+        expr: kubelet_certificate_manager_server_ttl_seconds < 345600
   groups:            # per-group overrides keyed by upstream group name
     kubernetes-apps:
       enabled: true

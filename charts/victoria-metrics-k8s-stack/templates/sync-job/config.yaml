@@ -59,7 +59,7 @@
   {{- end -}}
   {{- range $ruleName, $ruleVal := ($Values.defaultRules.rules | default dict) -}}
     {{- if or (eq (index $ruleVal "enabled") false) (eq (index $ruleVal "create") false) -}}
-      {{- $commonRules = set $commonRules $ruleName (dict "enabled" false) -}}
+      {{- $commonRules = set $commonRules $ruleName (merge (dict "enabled" false) (pick $ruleVal "name" "matchLabels")) -}}
     {{- else -}}
       {{- $commonRules = set $commonRules $ruleName $ruleVal -}}
     {{- end -}}
@@ -87,7 +87,7 @@
     {{- $gr := dict -}}
     {{- range $rn, $rv := (index $groupVal "rules" | default dict) -}}
       {{- if or (eq (index $rv "enabled") false) (eq (index $rv "create") false) -}}
-        {{- $gr = set $gr $rn (dict "enabled" false) -}}
+        {{- $gr = set $gr $rn (merge (dict "enabled" false) (pick $rv "name" "matchLabels")) -}}
       {{- else -}}
         {{- $gr = set $gr $rn $rv -}}
       {{- end -}}

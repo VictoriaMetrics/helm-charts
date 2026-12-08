@@ -334,7 +334,9 @@ defaultRules:
       labels: {}
       # -- Additional annotations for VMRule recording rules
       annotations: {}
-  # -- Per rule properties
+  # -- Per rule properties. Keys are alert or record names, unless `name` is set. `matchLabels` limits an entry to
+  # the rules that have all the listed labels upstream, which tells apart rules sharing a name
+  # (e.g. warning and critical variants of one alert).
   rules: {}
   # CPUThrottlingHigh:
   #   enabled: false
@@ -342,6 +344,12 @@ defaultRules:
   #     for: 15m
   #     labels:
   #       severity: critical
+  # kubelet-server-cert-warning:
+  #   name: KubeletServerCertificateExpiration
+  #   matchLabels:
+  #     severity: warning
+  #   spec:
+  #     expr: kubelet_certificate_manager_server_ttl_seconds < 345600
   # -- Rule group properties. Keys must match upstream group names exactly.
   # `enabled` may be a template expression (e.g. `{{ .Values.kubeScheduler.enabled }}`), rendered before use.
   groups:

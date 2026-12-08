@@ -64,14 +64,7 @@ func reconcileRules(ctx context.Context, kube *syncClient, cfg *rulesConfig, com
 			}
 			filtered := make([]rule, 0, len(g.Rules))
 			for _, r := range g.Rules {
-				name := r.Alert
-				if name == "" {
-					name = r.Record
-				}
-				if ro, ok := cfg.Rules[name]; ok && ro.Enabled != nil && !*ro.Enabled {
-					continue
-				}
-				if ro, ok := gc.Rules[name]; ok && ro.Enabled != nil && !*ro.Enabled {
+				if ruleDisabled(cfg.Rules, &r) || ruleDisabled(gc.Rules, &r) {
 					continue
 				}
 				filtered = append(filtered, r)
@@ -162,17 +155,16 @@ func patchRuleGroup(g *ruleGroup, cfg *rulesConfig, common commonConfig) {
 }
 
 func applyRuleDefaults(r *rule, cfg *rulesConfig, groupName string) {
+	// Per-rule overrides are matched against the upstream rule, so that labels set
+	// by the common specs or by another override do not change which overrides apply.
+	upstream := rule{Alert: r.Alert, Record: r.Record, Labels: maps.Clone(r.Labels)}
 	mergeRule(r, cfg.Common.Rule.Spec)
 	if r.Alert != "" {
 		mergeRule(r, cfg.Common.Alerting.Spec)
 	} else if r.Record != "" {
 		mergeRule(r, cfg.Common.Recording.Spec)
 	}
-	name := r.Alert
-	if name == "" {
-		name = r.Record
-	}
-	if ro, ok := cfg.Rules[name]; ok {
+	for _, ro := range matchRuleOverrides(cfg.Rules, &upstream) {
 		mergeRule(r, ro.Spec)
 	}
 	gc, _ := lookupGroup(cfg.Groups, groupName)
@@ -182,9 +174,54 @@ func applyRuleDefaults(r *rule, cfg *rulesConfig, groupName string) {
 	} else if r.Record != "" {
 		mergeRule(r, gc.Recording.Spec)
 	}
-	if ro, ok := gc.Rules[name]; ok {
+	for _, ro := range matchRuleOverrides(gc.Rules, &upstream) {
 		mergeRule(r, ro.Spec)
 	}
+}
+
+// matchRuleOverrides returns the overrides that apply to r, ordered by key.
+// An override applies when its name (the key, unless Name is set) equals the alert
+// or record name of r and r carries every label listed in MatchLabels.
+func matchRuleOverrides(overrides map[string]ruleOverride, r *rule) []ruleOverride {
+	if len(overrides) == 0 {
+		return nil
+	}
+	ruleName := r.Alert
+	if ruleName == "" {
+		ruleName = r.Record
+	}
+	var matched []ruleOverride
+	for _, key := range slices.Sorted(maps.Keys(overrides)) {
+		ro := overrides[key]
+		name := ro.Name
+		if name == "" {
+			name = key
+		}
+		if name != ruleName {
+			continue
+		}
+		ok := true
+		for k, v := range ro.MatchLabels {
+			if got, found := r.Labels[k]; !found || got != v {
+				ok = false
+				break
+			}
+		}
+		if ok {
+			matched = append(matched, ro)
+		}
+	}
+	return matched
+}
+
+// ruleDisabled reports whether any override that applies to r disables it.
+func ruleDisabled(overrides map[string]ruleOverride, r *rule) bool {
+	for _, ro := range matchRuleOverrides(overrides, r) {
+		if ro.Enabled != nil && !*ro.Enabled {
+			return true
+		}
+	}
+	return false
 }
 
 // lookupGroup finds a groupOverride for the given upstream group name, trying:

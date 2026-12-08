@@ -1,6 +1,6 @@
 ## Next release
 
-- TODO
+- added `name` and `matchLabels` to `defaultRules.rules.<key>` and `defaultRules.groups.<group>.rules.<key>`. They allow overriding or disabling one of several upstream rules that share a name, e.g. only the `warning` variant of `KubeletServerCertificateExpiration`, which fires on healthy EKS nodes since kubelet serving certificates are valid for 45 days there. Requires a sync-job image with this change. See [#3386](https://github.com/VictoriaMetrics/helm-charts/issues/3386).
 
 ## v0.100.1
 

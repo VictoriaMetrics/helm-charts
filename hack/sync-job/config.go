@@ -66,9 +66,16 @@ type source struct {
 	Enabled *bool  `yaml:"enabled,omitempty"`
 }
 
+// ruleOverride is keyed in Rules by an identifier; if Name is empty, that key
+// doubles as the alert or record name to override. MatchLabels narrows the
+// override to rules that carry all the listed labels upstream, which tells apart
+// rules sharing a name (e.g. warning and critical variants of one alert).
+// Name and MatchLabels are ignored outside of Rules.
 type ruleOverride struct {
-	Enabled *bool `yaml:"enabled,omitempty"`
-	Spec    rule  `yaml:"spec"`
+	Enabled     *bool             `yaml:"enabled,omitempty"`
+	Name        string            `yaml:"name,omitempty"`
+	MatchLabels map[string]string `yaml:"matchLabels,omitempty"`
+	Spec        rule              `yaml:"spec"`
 }
 
 // labelRewrite is keyed in LabelRewrites by an identifier; if Name is empty,

@@ -4,6 +4,8 @@ import (
 	"maps"
 	"strings"
 	"testing"
+
+	"go.yaml.in/yaml/v3"
 )
 
 func TestToCamelCase(t *testing.T) {
@@ -1039,6 +1041,76 @@ func TestApplyRuleDefaults(t *testing.T) {
 			t.Fatalf("existing For should not be cleared; got %q", r.For)
 		}
 	})
+}
+
+func TestRuleOverrideMatchLabels(t *testing.T) {
+	const cfgYAML = `
+rules:
+  kubelet-server-cert-warning:
+    name: KubeletServerCertificateExpiration
+    matchLabels:
+      severity: warning
+    spec:
+      expr: kubelet_certificate_manager_server_ttl_seconds < 345600
+  KubeletClientCertificateExpiration:
+    matchLabels:
+      severity: warning
+    enabled: false
+  KubeletDown:
+    spec:
+      for: 30m
+`
+	var cfg rulesConfig
+	if err := yaml.Unmarshal([]byte(cfgYAML), &cfg); err != nil {
+		t.Fatalf("unmarshal config: %v", err)
+	}
+
+	f := func(r rule, wantExpr, wantFor string, wantDisabled bool) {
+		t.Helper()
+		if got := ruleDisabled(cfg.Rules, &r); got != wantDisabled {
+			t.Fatalf("unexpected disabled state for %q with labels %v: got %v, want %v", r.Alert, r.Labels, got, wantDisabled)
+		}
+		applyRuleDefaults(&r, &cfg, "kubernetes-system-kubelet")
+		if r.Expr != wantExpr {
+			t.Fatalf("unexpected expr for %q with labels %v: got %q, want %q", r.Alert, r.Labels, r.Expr, wantExpr)
+		}
+		if r.For != wantFor {
+			t.Fatalf("unexpected for of %q with labels %v: got %q, want %q", r.Alert, r.Labels, r.For, wantFor)
+		}
+	}
+	severity := func(v string) map[string]string { return map[string]string{"severity": v} }
+
+	// override with name and matchLabels applies to the matching severity only
+	f(rule{Alert: "KubeletServerCertificateExpiration", Expr: "kubelet_certificate_manager_server_ttl_seconds < 604800", Labels: severity("warning")},
+		"kubelet_certificate_manager_server_ttl_seconds < 345600", "", false)
+	f(rule{Alert: "KubeletServerCertificateExpiration", Expr: "kubelet_certificate_manager_server_ttl_seconds < 86400", Labels: severity("critical")},
+		"kubelet_certificate_manager_server_ttl_seconds < 86400", "", false)
+
+	// rule without labels does not match an override with matchLabels
+	f(rule{Alert: "KubeletServerCertificateExpiration", Expr: "up == 0"}, "up == 0", "", false)
+
+	// the override key is not a rule name when name is set
+	f(rule{Alert: "kubelet-server-cert-warning", Expr: "up == 0", Labels: severity("warning")}, "up == 0", "", false)
+
+	// enabled: false with matchLabels disables the matching severity only
+	f(rule{Alert: "KubeletClientCertificateExpiration", Expr: "up == 0", Labels: severity("warning")}, "up == 0", "", true)
+	f(rule{Alert: "KubeletClientCertificateExpiration", Expr: "up == 0", Labels: severity("critical")}, "up == 0", "", false)
+
+	// override without matchLabels applies to every rule with that name
+	f(rule{Alert: "KubeletDown", Expr: "up == 0", Labels: severity("critical")}, "up == 0", "30m", false)
+	f(rule{Alert: "KubeletDown", Expr: "up == 0"}, "up == 0", "30m", false)
+
+	// overrides are matched against upstream labels, in key order
+	cfg2 := &rulesConfig{Rules: map[string]ruleOverride{
+		"a": {Name: "A", MatchLabels: severity("warning"), Spec: rule{For: "1m", Labels: severity("critical")}},
+		"b": {Name: "A", MatchLabels: severity("warning"), Spec: rule{For: "2m"}},
+		"c": {Name: "A", MatchLabels: severity("critical"), Spec: rule{For: "3m"}},
+	}}
+	r := rule{Alert: "A", Expr: "up == 0", Labels: severity("warning")}
+	applyRuleDefaults(&r, cfg2, "")
+	if r.For != "2m" || r.Labels["severity"] != "critical" {
+		t.Fatalf("unexpected rule: for=%q labels=%v, want for=2m severity=critical", r.For, r.Labels)
+	}
 }
 
 func TestPatchRuleGroup(t *testing.T) {
