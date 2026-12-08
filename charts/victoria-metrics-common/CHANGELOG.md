@@ -2,6 +2,14 @@
 
 ## Next release
 
+- TODO
+
+## v0.4.7
+
+**Release date:** 08 Dec 2026
+
+![Helm: v3](https://img.shields.io/badge/Helm-v3.14%2B-informational?color=informational&logo=helm&link=https%3A%2F%2Fgithub.com%2Fhelm%2Fhelm%2Freleases%2Ftag%2Fv3.14.0)
+
 - added `vm.enterprise.enabled`.
 - added an optional `appVersion` argument to `vm.image.tag`, `vm.image` and `vm.cr.image` to override the chart `appVersion`.
 - added `vm.pdb`, `vm.hpa`, `vm.vpa`, `vm.networkPolicy`, `vm.serviceAccount`, `vm.ingress` and `vm.route` templates for rendering shared objects
