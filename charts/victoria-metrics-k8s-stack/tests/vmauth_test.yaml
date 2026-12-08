@@ -152,3 +152,30 @@ tests:
           value:
             tag: 0.1.0-scratch
             pullPolicy: Always
+
+  - it: exposes endpoint variables to a custom spec
+    set:
+      vmsingle:
+        enabled: false
+      external:
+        vm:
+          read:
+            url: http://ext-read:8481/select/0/prometheus
+          write:
+            url: http://ext-write:8480/insert/0/prometheus/api/v1/write
+      vmauth:
+        enabled: true
+        spec:
+          unauthorizedUserAccessSpec:
+            url_map:
+              - src_paths: ["/api/v1/write"]
+                url_prefix: ["{{ .vm.write.scheme }}://{{ .vm.write.host }}"]
+              - src_paths: ["/.*"]
+                url_prefix: ["{{ .vm.read.scheme }}://{{ .vm.read.host }}{{ .vm.read.path }}"]
+    asserts:
+      - equal:
+          path: spec.unauthorizedUserAccessSpec.url_map[0].url_prefix[0]
+          value: http://ext-write:8480
+      - equal:
+          path: spec.unauthorizedUserAccessSpec.url_map[1].url_prefix[0]
+          value: http://ext-read:8481/select/0/prometheus

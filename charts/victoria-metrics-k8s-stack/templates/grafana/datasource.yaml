@@ -2,7 +2,7 @@
 {{- $ctx := dict "helm" . }}
 {{- $grafanaOperator := .Values.defaultDatasources.grafanaOperator }}
 {{- $fullname := include "vm.fullname" $ctx }}
-{{- $output := include "vm.data.sources" . | fromYaml }}
+{{- $output := include "vm.data.sources" $ctx | fromYaml }}
 {{- if $grafanaOperator.enabled }}
 {{- range $ds := $output.datasources }}
 ---
@@ -21,8 +21,7 @@ metadata:
   {{- end }}
   {{- $spec := deepCopy $grafanaOperator.spec }}
   {{- $_ := set $spec "datasource" $ds }}
-  {{- $_ := set $ctx "ds" $ds }}
-  {{- if eq (include "vm.data.source.enabled" $ctx) "false" -}}
+  {{- if eq (include "vm.data.source.enabled" (dict "helm" $ "ds" $ds)) "false" -}}
     {{- $plugin := dict "name" $ds.type "version" ($ds.version | default "latest") }}
     {{- $_ := set $spec "plugins" (list $plugin) }}
   {{- end }}
@@ -33,8 +32,7 @@ spec: {{ toYaml $spec | nindent 2 }}
 {{- else }}
   {{- $datasources := list }}
   {{- range $ds := $output.datasources }}
-    {{- $_ := set $ctx "ds" $ds }}
-    {{- if eq (include "vm.data.source.enabled" $ctx) "true" -}}
+    {{- if eq (include "vm.data.source.enabled" (dict "helm" $ "ds" $ds)) "true" -}}
       {{- $_ := unset $ds "plugin" }}
       {{- $_ := unset $ds "version" }}
       {{- $datasources = append $datasources $ds }}

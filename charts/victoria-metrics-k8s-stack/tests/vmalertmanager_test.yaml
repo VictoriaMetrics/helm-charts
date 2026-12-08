@@ -96,3 +96,17 @@ tests:
           path: data["datasource.yaml"]
           pattern: 'http://vmalertmanager-RELEASE-NAME-victoria-metrics-k8s-stack\.NAMESPACE\.svc\.cluster\.local\.:9093'
         template: grafana/datasource.yaml
+
+  - it: labels VMAlertmanager with the Alertmanager version
+    set:
+      global:
+        versions:
+          alertmanager: v0.1.2
+    asserts:
+      - equal:
+          path: metadata.labels["app.kubernetes.io/version"]
+          value: v0.1.2
+        template: victoria-metrics-operator/vmalertmanager/vmalertmanager.yaml
+        documentSelector:
+          path: kind
+          value: VMAlertmanager

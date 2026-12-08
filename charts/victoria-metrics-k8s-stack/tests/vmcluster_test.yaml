@@ -211,3 +211,19 @@ tests:
       - equal:
           path: spec.vmstorage.image.tag
           value: 0.1.0-cluster
+
+  - it: does not take clusterVersion from vmalert image
+    set:
+      vmsingle:
+        enabled: false
+      vmcluster:
+        enabled: true
+      vmalert:
+        enabled: true
+        spec:
+          image:
+            tag: v9.9.9
+    asserts:
+      - equal:
+          path: spec.clusterVersion
+          value: 0.1.0-cluster

@@ -14,7 +14,7 @@ kind: VMAlertmanagerConfig
 metadata:
   name: {{ $fullname }}
   namespace: {{ $ns }}
-  labels: {{ include "vm.labels" $ctx | nindent 4 }}
+  labels: {{ include "vm.stack.labels" (dict "ctx" $ctx "tag" ((.Values.alertmanager.spec).image).tag "key" "alertmanager") | nindent 4 }}
   {{- with (include "vm.annotations" $ctx) }}
   annotations: {{ . | nindent 4 }}
   {{- end }}
@@ -26,7 +26,7 @@ kind: Secret
 metadata:
   name: {{ include "vm.managed.fullname" $ctx }}
   namespace: {{ $ns }}
-  labels: {{ include "vm.labels" $ctx | nindent 4 }}
+  labels: {{ include "vm.stack.labels" (dict "ctx" $ctx "tag" ((.Values.alertmanager.spec).image).tag "key" "alertmanager") | nindent 4 }}
   {{- with (include "vm.annotations" $ctx) }}
   annotations: {{ . | nindent 4 }}
   {{- end }}
@@ -49,7 +49,7 @@ metadata:
   name: {{ $fullname }}
   namespace: {{ $ns }}
   {{- $_ := set $ctx "extraLabels" ($app.labels | default dict) }}
-  labels: {{ include "vm.labels" $ctx | nindent 4 }}
+  labels: {{ include "vm.stack.labels" (dict "ctx" $ctx "tag" ((.Values.alertmanager.spec).image).tag "key" "alertmanager") | nindent 4 }}
   {{- $_ := unset $ctx "extraLabels" }}
 spec: {{ include "vm.alertmanager.spec" $ctx | nindent 2 }}
 {{- end }}
