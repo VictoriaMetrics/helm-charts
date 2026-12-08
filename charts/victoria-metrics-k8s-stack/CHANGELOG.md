@@ -1,5 +1,13 @@
 ## Next release
 
+- TODO
+
+## v0.100.1
+
+**Release date:** 08 Dec 2026
+
+![Helm: v3](https://img.shields.io/badge/Helm-v3.14%2B-informational?color=informational&logo=helm&link=https%3A%2F%2Fgithub.com%2Fhelm%2Fhelm%2Freleases%2Ftag%2Fv3.14.0) ![AppVersion: v1.158.0](https://img.shields.io/badge/v1.158.0-success?logo=VictoriaMetrics&labelColor=gray&link=https%3A%2F%2Fdocs.victoriametrics.com%2Fvictoriametrics%2Fchangelog%2F%23v11580) ![VM Operator: 0.69.0](https://img.shields.io/badge/VM_Operator-0.69.0-success?logo=kubernetes&logoColor=7B3FE4&labelColor=white&link=https%3A%2F%2Fdocs.victoriametrics.com%2Fhelm%2Fvictoria-metrics-operator%2Fchangelog%2F%230690)
+
 - do not render `image.variant` into custom resource specs. The variant is still appended to the default image tag, so it can be used without pinning `image.tag`. See [#3377](https://github.com/VictoriaMetrics/helm-charts/issues/3377).
 - added `global.license.acceptEULA`, which is passed to `spec.license.acceptEULA` of all custom resources and selects the enterprise image without a license key. `eula: true` in a component's `spec.extraArgs` selects the enterprise image as well.
 - fixed VMCluster and VMDistributed `clusterVersion` being derived from `vmalert.spec.image` when vmalert is enabled.
