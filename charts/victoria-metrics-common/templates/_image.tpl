@@ -19,7 +19,7 @@ Victoria Metrics Image
   {{- $image := (fromYaml (include "vm.internal.image" .)).image | default dict -}}
   {{- $tag := $image.tag -}}
   {{- if empty $tag }}
-    {{- $tag = $Chart.AppVersion -}}
+    {{- $tag = .appVersion | default $Chart.AppVersion -}}
     {{- $variant := $image.variant }}
     {{- if eq (include "vm.enterprise.disabled" .) "false" -}}
       {{- if $variant }}
@@ -43,19 +43,7 @@ Victoria Metrics Image
 
 {{- define "vm.internal.image" -}}
   {{- $Values := (.helm).Values | default .Values -}}
-  {{- $values := $Values -}}
-  {{- $ctx := . -}}
-  {{- with .appKey -}}
-    {{- $appKey := ternary (list .) . (kindIs "string" .) -}}
-    {{- range $ak := $appKey -}}
-      {{- $values = ternary (dict) (index $values $ak | default dict) (empty $values) -}}
-      {{- $ctx = ternary (dict) (index $ctx $ak | default dict) (empty $ctx) -}}
-      {{- if and (empty $values) (empty $ctx) -}}
-        {{- fail (printf "No data for appKey %s" (join "->" $appKey)) -}}
-      {{- end -}}
-    {{- end -}}
-  {{- end -}}
-  {{- $image := ternary (deepCopy ($ctx.image | default dict)) (deepCopy ($values.image | default dict)) (hasKey $ctx "image") -}}
+  {{- $image := (include "vm.internal.values" (dict "ctx" . "keys" (list "image") "required" true) | fromYaml).image | default dict -}}
   {{- if not $image.registry }}
     {{- if (($Values.global).image).registry -}}
       {{- $_ := set $image "registry" (($Values.global).image).registry -}}

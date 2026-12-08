@@ -19,6 +19,38 @@
   {{- $componentNs | default $Values.namespaceOverride | default ($Values.global).namespaceOverride | default $Release.Namespace -}}
 {{- end -}}
 
+{{- define "vm.trunc" -}}
+  {{- if or ((.Values).global).disableNameTruncation (.Values).disableNameTruncation -}}
+    {{- .value -}}
+  {{- else -}}
+    {{- .value | trunc 63 | trimSuffix "-" -}}
+  {{- end -}}
+{{- end -}}
+
+{{- define "vm.internal.values" -}}
+  {{- $ctx := .ctx -}}
+  {{- $values := ($ctx.helm).Values | default $ctx.Values -}}
+  {{- with $ctx.appKey -}}
+    {{- $appKey := ternary (list .) . (kindIs "string" .) -}}
+    {{- range $key := $appKey -}}
+      {{- $values = index ($values | default dict) $key | default dict -}}
+      {{- $ctx = index ($ctx | default dict) $key | default dict -}}
+      {{- if and $.required (empty $values) (empty $ctx) -}}
+        {{- fail (printf "No data for appKey %s" (join "->" $appKey)) -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $result := dict -}}
+  {{- range $key := .keys -}}
+    {{- if and (kindIs "map" $ctx) (hasKey $ctx $key) -}}
+      {{- $_ := set $result $key (index $ctx $key) -}}
+    {{- else if and (kindIs "map" $values) (hasKey $values $key) -}}
+      {{- $_ := set $result $key (index $values $key) -}}
+    {{- end -}}
+  {{- end -}}
+  {{- toYaml $result -}}
+{{- end -}}
+
 {{- define "vm.validate.args" -}}
   {{- $Chart := (.helm).Chart | default .Chart -}}
   {{- $Capabilities := (.helm).Capabilities | default .Capabilities -}}
@@ -36,11 +68,7 @@
   {{- $Chart := (.helm).Chart | default .Chart -}}
   {{- $Values := (.helm).Values | default .Values -}}
   {{- $nameOverride := $Values.nameOverride | default ($Values.global).nameOverride | default $Chart.Name -}}
-  {{- if or ($Values.global).disableNameTruncation $Values.disableNameTruncation -}}
-    {{- $nameOverride -}}
-  {{- else -}}
-    {{- $nameOverride | trunc 63 | trimSuffix "-" -}}
-  {{- end -}}
+  {{- include "vm.trunc" (dict "Values" $Values "value" $nameOverride) -}}
 {{- end -}}
 
 {{- /*
@@ -67,11 +95,7 @@ If release name contains chart name it will be used as a full name.
     {{- end -}}
   {{- end -}}
   {{- $fullname = tpl $fullname . -}}
-  {{- if or ($Values.global).disableNameTruncation $Values.disableNameTruncation -}}
-    {{- $fullname -}}
-  {{- else -}}
-    {{- $fullname | trunc 63 | trimSuffix "-" -}}
-  {{- end -}}
+  {{- include "vm.trunc" (dict "Values" $Values "value" $fullname) -}}
 {{- end }}
 
 {{- define "vm.cr.fullname" -}}
@@ -86,11 +110,7 @@ If release name contains chart name it will be used as a full name.
     {{- $fullname = include "vm.fullname" . -}}
   {{- end -}}
   {{- $fullname = tpl $fullname . -}}
-  {{- if or ($Values.global).disableNameTruncation $Values.disableNameTruncation -}}
-    {{- $fullname -}}
-  {{- else -}}
-    {{- $fullname | trunc 63 | trimSuffix "-" -}}
-  {{- end -}}
+  {{- include "vm.trunc" (dict "Values" $Values "value" $fullname) -}}
 {{- end -}}
 
 {{- define "vm.managed.fullname" -}}
@@ -111,11 +131,7 @@ If release name contains chart name it will be used as a full name.
     {{- end -}}
   {{- end -}}
   {{- $fullname = tpl $fullname . -}}
-  {{- if or ($Values.global).disableNameTruncation $Values.disableNameTruncation -}}
-    {{- $fullname -}}
-  {{- else -}}
-    {{- $fullname | trunc 63 | trimSuffix "-" -}}
-  {{- end -}}
+  {{- include "vm.trunc" (dict "Values" $Values "value" $fullname) -}}
 {{- end -}}
 
 {{- /*
@@ -179,11 +195,7 @@ Returns "true", "false", or "" (not set at any level).
     {{- end -}}
   {{- end -}}
   {{- $fullname = tpl $fullname . -}}
-  {{- if or ($Values.global).disableNameTruncation $Values.disableNameTruncation -}}
-    {{- $fullname -}}
-  {{- else -}}
-    {{- $fullname | trunc 63 | trimSuffix "-" -}}
-  {{- end -}}
+  {{- include "vm.trunc" (dict "Values" $Values "value" $fullname) -}}
 {{- end -}}
 
 {{- define "vm.internal.key" -}}
@@ -233,11 +245,7 @@ Returns "true", "false", or "" (not set at any level).
   {{- $Values := (.helm).Values | default .Values -}}
   {{- $Chart := (.helm).Chart | default .Chart -}}
   {{- $chart := printf "%s-%s" $Chart.Name $Chart.Version | replace "+" "_" -}}
-  {{- if or ($Values.global).disableNameTruncation $Values.disableNameTruncation -}}
-    {{- $chart -}}
-  {{- else -}}
-    {{- $chart | trunc 63 | trimSuffix "-" -}}
-  {{- end }}
+  {{- include "vm.trunc" (dict "Values" $Values "value" $chart) -}}
 {{- end }}
 
 {{- define "vm.metaLabels" -}}
@@ -299,11 +307,7 @@ Returns "true", "false", or "" (not set at any level).
   {{- $Release := (.helm).Release | default .Release -}}
   {{- $Values := (.helm).Values | default .Values -}}
   {{- $release := default $Release.Name $Values.argocdReleaseOverride -}}
-  {{- if or ($Values.global).disableNameTruncation $Values.disableNameTruncation -}}
-    {{- $release -}}
-  {{- else -}}
-    {{- $release | trunc 63 | trimSuffix "-" -}}
-  {{- end -}}
+  {{- include "vm.trunc" (dict "Values" $Values "value" $release) -}}
 {{- end -}}
 
 {{- define "vm.app.name" -}}
