@@ -1,0 +1,91 @@
+suite: license templates
+templates:
+  - license.yaml
+tests:
+  - it: no license
+    asserts:
+      - equal:
+          path: vm.license.flags
+          value: {}
+      - equal:
+          path: vm.license.enterpriseDisabled
+          value: true
+  - it: license key
+    set:
+      license:
+        key: test-key
+    asserts:
+      - equal:
+          path: vm.license.flags
+          value:
+            license: test-key
+      - equal:
+          path: vm.license.enterpriseDisabled
+          value: false
+  - it: license secret
+    set:
+      license:
+        secret:
+          name: test
+          key: key
+    asserts:
+      - equal:
+          path: vm.license.flags
+          value:
+            licenseFile: /etc/vm-license-key/key
+      - equal:
+          path: vm.license.enterpriseDisabled
+          value: false
+  - it: license secret with kebab flag style
+    set:
+      ctx:
+        flagStyle: kebab
+      global:
+        license:
+          secret:
+            name: test
+            key: key
+    asserts:
+      - equal:
+          path: vm.license.flags
+          value:
+            license-file: /etc/vm-license-key/key
+  - it: accepted EULA
+    set:
+      license:
+        acceptEULA: true
+    asserts:
+      - equal:
+          path: vm.license.flags
+          value:
+            eula: "true"
+      - equal:
+          path: vm.license.enterpriseDisabled
+          value: false
+  - it: globally accepted EULA with license key
+    set:
+      global:
+        license:
+          acceptEULA: true
+          key: test-key
+    asserts:
+      - equal:
+          path: vm.license.flags
+          value:
+            eula: "true"
+            license: test-key
+  - it: eula in extraArgs enables enterprise without extra flags
+    set:
+      ctx:
+        appKey:
+          - app
+        app:
+          extraArgs:
+            eula: true
+    asserts:
+      - equal:
+          path: vm.license.flags
+          value: {}
+      - equal:
+          path: vm.license.enterpriseDisabled
+          value: false

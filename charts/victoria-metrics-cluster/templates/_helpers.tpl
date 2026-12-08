@@ -21,8 +21,8 @@
     {{- $storageNodes := list }}
     {{- $fqdn := include "vm.fqdn" $ctx }}
     {{- if $Values.autoDiscovery }}
-      {{- if eq (include "vm.enterprise.disabled" $ctx ) "true" }}
-        {{- fail "SRV autodiscovery is only supported in enterprise. Either define license or set `autoDiscovery` to `false`" }}
+      {{- if eq (include "vm.enterprise.disabled" (dict "appKey" "vminsert" "helm" .helm)) "true" }}
+        {{- fail "SRV autodiscovery is only supported in enterprise. Either define license, accept the EULA with `license.acceptEULA` or set `autoDiscovery` to `false`" }}
       {{- end }}
       {{- $storageNode := printf "srv+_vminsert._tcp.%s" $fqdn }}
       {{- $storageNodes = append $storageNodes $storageNode }}
@@ -79,8 +79,8 @@
     {{- $storageNodes := list }}
     {{- $fqdn := include "vm.fqdn" $ctx }}
     {{- if $Values.autoDiscovery }}
-      {{- if eq (include "vm.enterprise.disabled" $ctx) "true" }}
-        {{- fail "SRV autodiscovery is only supported in enterprise. Either define license or set `autoDiscovery` to `false`" }}
+      {{- if eq (include "vm.enterprise.disabled" (dict "appKey" "vmselect" "helm" .helm)) "true" }}
+        {{- fail "SRV autodiscovery is only supported in enterprise. Either define license, accept the EULA with `license.acceptEULA` or set `autoDiscovery` to `false`" }}
       {{- end }}
       {{- $storageNode := printf "srv+_vmselect._tcp.%s" $fqdn }}
       {{- $storageNodes = append $storageNodes $storageNode }}

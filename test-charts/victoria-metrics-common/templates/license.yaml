@@ -1,0 +1,9 @@
+{{- $ctx := .Values.ctx | default dict -}}
+{{- $_ := unset .Values "ctx" -}}
+{{- range $k, $v := $ctx }}
+  {{- $_ := set $ $k $v -}}
+{{- end }}
+vm:
+  license:
+    flags: {{ include "vm.license.flag" . | fromYaml | toJson }}
+    enterpriseDisabled: {{ include "vm.enterprise.disabled" . }}

@@ -143,3 +143,143 @@ tests:
       - equal:
           path: vm.image.tag
           value: 0.0.0
+  - it: variant suffix
+    set:
+      ctx:
+        appKey:
+          - app
+        app:
+          image:
+            repository: vmagent
+            variant: scratch
+    asserts:
+      - equal:
+          path: vm.image.tag
+          value: 0.0.0-scratch
+  - it: enterprise suffix for accepted EULA
+    set:
+      ctx:
+        appKey:
+          - app
+        app:
+          image:
+            repository: vmagent
+            variant: scratch
+      license:
+        acceptEULA: true
+    asserts:
+      - equal:
+          path: vm.image.tag
+          value: 0.0.0-enterprise-scratch
+  - it: enterprise suffix for globally accepted EULA
+    set:
+      ctx:
+        appKey:
+          - app
+        app:
+          image:
+            repository: vmagent
+      global:
+        license:
+          acceptEULA: true
+    asserts:
+      - equal:
+          path: vm.image.tag
+          value: 0.0.0-enterprise
+  - it: enterprise suffix for eula in extraArgs
+    set:
+      ctx:
+        appKey:
+          - app
+        app:
+          image:
+            repository: vmagent
+          extraArgs:
+            eula: "true"
+    asserts:
+      - equal:
+          path: vm.image.tag
+          value: 0.0.0-enterprise
+  - it: no enterprise suffix for disabled eula in extraArgs
+    set:
+      ctx:
+        appKey:
+          - app
+        app:
+          image:
+            repository: vmagent
+          extraArgs:
+            eula: false
+    asserts:
+      - equal:
+          path: vm.image.tag
+          value: 0.0.0
+  - it: no enterprise suffix for accepted EULA when noEnterprise is set
+    set:
+      ctx:
+        noEnterprise: true
+        appKey:
+          - app
+        app:
+          image:
+            repository: vmagent
+      license:
+        acceptEULA: true
+    asserts:
+      - equal:
+          path: vm.image.tag
+          value: 0.0.0
+  - it: custom resource image without variant and registry
+    set:
+      ctx:
+        appKey:
+          - app
+        app:
+          image:
+            registry: docker.io
+            repository: vmagent
+            pullPolicy: Always
+            variant: scratch
+      global:
+        image:
+          registry: localhost:8080
+    asserts:
+      - equal:
+          path: vm.image.cr
+          value:
+            repository: vmagent
+            pullPolicy: Always
+            tag: 0.0.0-scratch
+  - it: custom resource image keeps explicit tag
+    set:
+      ctx:
+        appKey:
+          - app
+        app:
+          image:
+            repository: vmagent
+            tag: v1.2.3
+            variant: scratch
+      license:
+        acceptEULA: true
+    asserts:
+      - equal:
+          path: vm.image.cr
+          value:
+            repository: vmagent
+            tag: v1.2.3
+  - it: custom resource image renders templated values
+    set:
+      ctx:
+        appKey:
+          - app
+        app:
+          image:
+            repository: '{{ .Release.Name }}/vmagent'
+            tag: '{{ .Chart.AppVersion }}-custom'
+    asserts:
+      - equal:
+          path: vm.image.cr
+          value:
+            repository: RELEASE-NAME/vmagent
+            tag: 0.0.0-custom

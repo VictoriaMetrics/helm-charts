@@ -2,6 +2,8 @@
 
 ## Next release
 
+- added `license.acceptEULA` and `global.license.acceptEULA`, which pass the `-eula` flag and select the enterprise image without a license key. `eula: true` in a component's `extraArgs` selects the enterprise image as well. See [#3377](https://github.com/VictoriaMetrics/helm-charts/issues/3377).
+- added `vm.cr.image` helper, which renders the `image` of a VictoriaMetrics operator custom resource: the computed tag, without `variant` and `registry`, which custom resources don't support.
 - removed the `vm.operator.*` helpers that rendered VictoriaMetrics operator custom resources from chart values, and the `operator.enabled` handling in `vm.useLegacyNaming`. Use [helm-converter](https://docs.victoriametrics.com/operator/helm-converter/) to generate custom resources from chart values.
 
 ## v0.4.5
