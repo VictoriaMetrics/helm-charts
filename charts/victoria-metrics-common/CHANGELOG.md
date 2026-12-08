@@ -2,7 +2,10 @@
 
 ## Next release
 
-- TODO
+- added `vm.enterprise.enabled`.
+- added an optional `appVersion` argument to `vm.image.tag`, `vm.image` and `vm.cr.image` to override the chart `appVersion`.
+- added `vm.pdb`, `vm.hpa`, `vm.vpa`, `vm.networkPolicy`, `vm.serviceAccount`, `vm.ingress` and `vm.route` templates for rendering shared objects
+- added `vm.service.port`.
 
 ## v0.4.6
 

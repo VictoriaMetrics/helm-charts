@@ -31,24 +31,18 @@
 {{- end -}}
 
 {{- define "vm.extraArgs.eula" -}}
-  {{- $values := (.helm).Values | default .Values -}}
-  {{- $ctx := . -}}
-  {{- with .appKey -}}
-    {{- range $ak := ternary (list .) . (kindIs "string" .) -}}
-      {{- $values = index ($values | default dict) $ak | default dict -}}
-      {{- $ctx = index ($ctx | default dict) $ak | default dict -}}
-    {{- end -}}
-  {{- end -}}
-  {{- $extraArgs := ternary $ctx.extraArgs $values.extraArgs (hasKey $ctx "extraArgs") | default dict -}}
+  {{- $extraArgs := (include "vm.internal.values" (dict "ctx" . "keys" (list "extraArgs")) | fromYaml).extraArgs | default dict -}}
   {{- eq (toString (index $extraArgs "eula")) "true" -}}
 {{- end -}}
 
-{{- define "vm.enterprise.disabled" -}}
-  {{- $licenseKey := (include "vm.license.key" .) -}}
-  {{- $licenseSecretKey := (include "vm.license.secret.key" .) -}}
-  {{- $licenseSecretName := (include "vm.license.secret.name" .) -}}
+{{- define "vm.enterprise.enabled" -}}
+  {{- $licensed := not (and (empty (include "vm.license.key" .)) (empty (include "vm.license.secret.name" .)) (empty (include "vm.license.secret.key" .))) -}}
   {{- $eula := or (eq (include "vm.license.eula" .) "true") (eq (include "vm.extraArgs.eula" .) "true") -}}
-  {{- or .noEnterprise (and (not $eula) (empty $licenseKey) (and (empty $licenseSecretName) (empty $licenseSecretKey))) -}}
+  {{- and (not .noEnterprise) (or $licensed $eula) -}}
+{{- end -}}
+
+{{- define "vm.enterprise.disabled" -}}
+  {{- not (eq (include "vm.enterprise.enabled" .) "true") -}}
 {{- end -}}
 
 {{- define "vm.enterprise.only" -}}

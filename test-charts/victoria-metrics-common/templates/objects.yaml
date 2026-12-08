@@ -1,0 +1,4 @@
+{{- with .Values.object }}
+{{- $ctx := dict "helm" $ "appKey" (.appKey | default "app") }}
+{{- include (printf "vm.%s" .template) (merge (dict "ctx" $ctx) (omit . "template" "appKey")) }}
+{{- end }}

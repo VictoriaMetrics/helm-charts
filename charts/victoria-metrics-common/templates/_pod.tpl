@@ -33,6 +33,24 @@ Usage:
   {{- toYaml $securityContext -}}
 {{- end -}}
 
+{{- define "vm.app.secure" -}}
+  {{- $secure := false -}}
+  {{- $extraArgs := .extraArgs | default dict -}}
+  {{- if and .http (empty $extraArgs.httpListenAddr) -}}
+    {{- range .http -}}
+      {{- if and .primary .tls -}}
+        {{- $secure = true -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if not $secure -}}
+    {{- with $extraArgs.tls -}}
+      {{- $secure = eq (toString .) "true" -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $secure -}}
+{{- end -}}
+
 {{- /*
 Render probe
 */ -}}
@@ -47,19 +65,7 @@ Render probe
       {{- $port = .name -}}
     {{- end -}}
   {{- end -}}
-  {{- $isSecure := false -}}
-  {{- if and (.app).http (empty ((.app).extraArgs | default dict).httpListenAddr) -}}
-    {{- range (.app).http -}}
-      {{- if and .primary .tls -}}
-        {{- $isSecure = true -}}
-      {{- end -}}
-    {{- end -}}
-  {{- end -}}
-  {{- if not $isSecure -}}
-    {{- with ((.app).extraArgs).tls -}}
-      {{- $isSecure = eq (toString .) "true" -}}
-    {{- end -}}
-  {{- end -}}
+  {{- $isSecure := eq (include "vm.app.secure" (.app | default dict)) "true" -}}
   {{- $probeType := "" -}}
   {{- $defaultProbe := dict -}}
   {{- if ne (dig "httpGet" $null $probe) $null -}}

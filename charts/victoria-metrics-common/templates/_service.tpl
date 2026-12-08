@@ -140,26 +140,8 @@
   {{- $isSecure := ternary false true (empty .appSecure) -}}
   {{- $port := 80 -}}
   {{- if .appKey -}}
-    {{- $appKey := ternary (list .appKey) .appKey (kindIs "string" .appKey) -}}
-    {{- $values := $Values -}}
-    {{- $ctx := . -}}
-    {{- range $ak := $appKey -}}
-      {{- $values = ternary (dict) (index $values $ak | default dict) (empty $values) -}}
-      {{- $ctx = ternary (dict) (index $ctx $ak | default dict) (empty $ctx) -}}
-    {{- end -}}
-    {{- $spec := $values | default $ctx -}}
-    {{- if and $spec.http (empty ($spec.extraArgs).httpListenAddr) -}}
-      {{- range $spec.http -}}
-        {{- if and .primary .tls -}}
-          {{- $isSecure = true -}}
-        {{- end -}}
-      {{- end -}}
-    {{- end -}}
-    {{- if not $isSecure -}}
-      {{- with ($spec.extraArgs).tls -}}
-        {{- $isSecure = eq (toString .) "true" -}}
-      {{- end -}}
-    {{- end -}}
+    {{- $spec := include "vm.internal.values" (dict "ctx" . "keys" (list "http" "extraArgs" "port" "service")) | fromYaml -}}
+    {{- $isSecure = or $isSecure (eq (include "vm.app.secure" $spec) "true") -}}
     {{- $port = (ternary 443 80 $isSecure) -}}
     {{- with $spec.http -}}
       {{- with (include "vm.addr.primary" .) -}}

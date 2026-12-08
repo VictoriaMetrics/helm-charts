@@ -89,3 +89,19 @@ tests:
       - equal:
           path: vm.license.enterpriseDisabled
           value: false
+  - it: enterprise enabled with license key or accepted EULA, unless noEnterprise is set
+    set:
+      license:
+        acceptEULA: true
+    asserts:
+      - equal:
+          path: vm.license.enterpriseEnabled
+          value: true
+      - equal:
+          path: vm.license.enterpriseDisabled
+          value: false
+  - it: enterprise disabled without license
+    asserts:
+      - equal:
+          path: vm.license.enterpriseEnabled
+          value: false

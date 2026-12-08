@@ -1,0 +1,262 @@
+suite: shared object templates
+templates:
+  - objects.yaml
+  - service-port.yaml
+release:
+  name: rel
+  namespace: ns
+set:
+  app:
+    enabled: true
+    image:
+      repository: app
+tests:
+  - it: renders a PDB that honours zero and labels the selector without extra labels
+    template: objects.yaml
+    set:
+      object:
+        template: pdb
+        labels:
+          team: a
+        pdb:
+          minAvailable: 0
+          annotations:
+            note: x
+    asserts:
+      - isKind:
+          of: PodDisruptionBudget
+      - equal:
+          path: spec.minAvailable
+          value: 0
+      - notExists:
+          path: spec.maxUnavailable
+      - equal:
+          path: metadata.labels.team
+          value: a
+      - equal:
+          path: metadata.annotations.note
+          value: x
+      - equal:
+          path: metadata.namespace
+          value: ns
+      - notExists:
+          path: spec.selector.matchLabels.team
+
+  - it: fails when PDB minAvailable and maxUnavailable are both set
+    template: objects.yaml
+    set:
+      object:
+        template: pdb
+        pdb:
+          minAvailable: 1
+          maxUnavailable: 1
+    asserts:
+      - failedTemplate:
+          errorMessage: podDisruptionBudget.minAvailable and podDisruptionBudget.maxUnavailable are mutually exclusive
+
+  - it: uses the component namespace override
+    template: objects.yaml
+    set:
+      app:
+        namespaceOverride: other
+      object:
+        template: pdb
+        pdb:
+          maxUnavailable: 1
+    asserts:
+      - equal:
+          path: metadata.namespace
+          value: other
+
+  - it: renders an HPA targeting the given workload kind
+    template: objects.yaml
+    set:
+      object:
+        template: hpa
+        kind: StatefulSet
+        hpa:
+          minReplicas: 1
+          maxReplicas: 3
+          metrics:
+            - type: Resource
+              resource:
+                name: cpu
+                target:
+                  type: Utilization
+                  averageUtilization: 80
+    asserts:
+      - isKind:
+          of: HorizontalPodAutoscaler
+      - equal:
+          path: spec.scaleTargetRef
+          value:
+            apiVersion: apps/v1
+            kind: StatefulSet
+            name: rel-victoria-metrics-common-app
+      - equal:
+          path: spec.scaleTargetRef.name
+          value: rel-victoria-metrics-common-app
+      - equal:
+          path: metadata.name
+          value: rel-victoria-metrics-common-app
+
+  - it: skips the VPA when the API is missing
+    template: objects.yaml
+    set:
+      object:
+        template: vpa
+        kind: Deployment
+        vpa:
+          updatePolicy:
+            updateMode: Auto
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: renders the VPA when the API is available
+    template: objects.yaml
+    capabilities:
+      apiVersions:
+        - autoscaling.k8s.io/v1
+    set:
+      object:
+        template: vpa
+        kind: Deployment
+        vpa:
+          updatePolicy:
+            updateMode: Auto
+    asserts:
+      - isKind:
+          of: VerticalPodAutoscaler
+      - equal:
+          path: spec.targetRef.kind
+          value: Deployment
+      - equal:
+          path: spec.updatePolicy.updateMode
+          value: Auto
+
+  - it: renders a NetworkPolicy with policyTypes
+    template: objects.yaml
+    set:
+      object:
+        template: networkPolicy
+        networkPolicy:
+          policyTypes:
+            - Egress
+    asserts:
+      - equal:
+          path: spec.policyTypes
+          value:
+            - Egress
+
+  - it: renders a NetworkPolicy without explicit policyTypes
+    template: objects.yaml
+    set:
+      object:
+        template: networkPolicy
+        networkPolicy:
+          egress:
+            - {}
+    asserts:
+      - isKind:
+          of: NetworkPolicy
+      - notExists:
+          path: spec.policyTypes
+      - equal:
+          path: spec.egress
+          value:
+            - {}
+
+  - it: renders a ServiceAccount with templated name and automount
+    template: objects.yaml
+    set:
+      object:
+        template: serviceAccount
+        automount: false
+        serviceAccount:
+          name: '{{ .helm.Release.Name }}-sa'
+    asserts:
+      - isKind:
+          of: ServiceAccount
+      - equal:
+          path: metadata.name
+          value: rel-sa
+      - equal:
+          path: automountServiceAccountToken
+          value: false
+
+  - it: renders an Ingress backed by the given service
+    template: objects.yaml
+    set:
+      object:
+        template: ingress
+        service: backend
+        ingress:
+          ingressClassName: nginx
+          pathType: Prefix
+          hosts:
+            - name: '{{ .Release.Name }}.local'
+              path: [/a, /b]
+              port: 8428
+    asserts:
+      - isKind:
+          of: Ingress
+      - equal:
+          path: spec.rules[0].host
+          value: rel.local
+      - lengthEqual:
+          path: spec.rules[0].http.paths
+          count: 2
+      - equal:
+          path: spec.rules[0].http.paths[1].backend.service
+          value:
+            name: backend
+            port:
+              number: 8428
+
+  - it: renders a Route with a port from the caller
+    template: objects.yaml
+    set:
+      object:
+        template: route
+        port: 8428
+        route:
+          hostnames:
+            - '{{ .Release.Name }}.local'
+          timeouts:
+            request: 10s
+    asserts:
+      - isKind:
+          of: HTTPRoute
+      - equal:
+          path: spec.hostnames
+          value:
+            - rel.local
+      - equal:
+          path: spec.rules[0].backendRefs[0].port
+          value: 8428
+      - equal:
+          path: spec.rules[0].timeouts.request
+          value: 10s
+
+  - it: computes the service port from overrides, service and listen address
+    template: service-port.yaml
+    set:
+      servicePortOf:
+        extraArgs:
+          httpListenAddr: :9000
+    asserts:
+      - equal:
+          path: vm.servicePort
+          value: "9000"
+
+  - it: fails when the service port can not be detected
+    set:
+      servicePortOf:
+        http:
+          - name: http
+            value: :8428
+    asserts:
+      - template: service-port.yaml
+        failedTemplate:
+          errorPattern: unable to detect service port
