@@ -42242,6 +42242,46 @@ entries:
   - annotations:
       artifacthub.io/category: monitoring-logging
       artifacthub.io/changes: |
+        - added `vm.enterprise.enabled`.
+        - added an optional `appVersion` argument to `vm.image.tag`, `vm.image` and `vm.cr.image` to override the chart `appVersion`.
+        - added `vm.pdb`, `vm.hpa`, `vm.vpa`, `vm.networkPolicy`, `vm.serviceAccount`, `vm.ingress` and `vm.route` templates for rendering shared objects
+        - added `vm.service.port`.
+      artifacthub.io/license: Apache-2.0
+      artifacthub.io/links: |
+        - name: Sources
+          url: https://github.com/VictoriaMetrics/helm-charts/tree/master/charts/victoria-metrics-common
+        - name: Charts repo
+          url: https://victoriametrics.github.io/helm-charts/
+      artifacthub.io/readme: |
+        # VictoriaMetrics Common Helm chart
+
+        Chart documentation is available [here](https://docs.victoriametrics.com/helm/victoria-metrics-common/).
+        Changelog is [here](https://docs.victoriametrics.com/helm/victoria-metrics-common/changelog/).
+    apiVersion: v2
+    created: "2026-12-08T09:51:40.723289396Z"
+    description: VictoriaMetrics Common - contains shared templates for all Victoria
+      Metrics helm charts
+    digest: f1b5048ff2fcdc4191f84b3f9b87314bb46f3784ceabb2a437e4cb26eb96e748
+    keywords:
+    - victoriametrics
+    - monitoring
+    - kubernetes
+    - observability
+    - tsdb
+    - metrics
+    - metricsql
+    - timeseries
+    kubeVersion: '>=1.23.0-0'
+    name: victoria-metrics-common
+    sources:
+    - https://github.com/VictoriaMetrics/helm-charts
+    type: library
+    urls:
+    - https://github.com/VictoriaMetrics/helm-charts/releases/download/victoria-metrics-common-0.4.7/victoria-metrics-common-0.4.7.tgz
+    version: 0.4.7
+  - annotations:
+      artifacthub.io/category: monitoring-logging
+      artifacthub.io/changes: |
         - 'added `license.acceptEULA` and `global.license.acceptEULA`, which pass the `-eula` flag and select the enterprise image without a license key. `eula: true` in a component''s `extraArgs` selects the enterprise image as well. See [#3377](https://github.com/VictoriaMetrics/helm-charts/issues/3377).'
         - 'added `vm.cr.image` helper, which renders the `image` of a VictoriaMetrics operator custom resource: the computed tag, without `variant` and `registry`, which custom resources don''t support.'
         - removed the `vm.operator.*` helpers that rendered VictoriaMetrics operator custom resources from chart values, and the `operator.enabled` handling in `vm.useLegacyNaming`. Use [helm-converter](https://docs.victoriametrics.com/operator/helm-converter/) to generate custom resources from chart values.
@@ -91903,4 +91943,4 @@ entries:
     urls:
     - https://github.com/VictoriaMetrics/helm-charts/releases/download/victoria-traces-single-0.0.1/victoria-traces-single-0.0.1.tgz
     version: 0.0.1
-generated: "2026-12-08T07:21:30.067925619Z"
+generated: "2026-12-08T09:51:40.727248724Z"
