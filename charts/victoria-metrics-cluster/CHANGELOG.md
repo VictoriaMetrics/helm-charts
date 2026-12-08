@@ -1,6 +1,6 @@
 ## Next release
 
-- TODO
+- `autoDiscovery` enterprise check now uses the vminsert and vmselect settings, so `eula` in their `extraArgs` is honored and vmstorage settings no longer affect it. It also accepts `license.acceptEULA`.
 
 ## v0.57.0
 

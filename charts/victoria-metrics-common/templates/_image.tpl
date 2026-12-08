@@ -35,6 +35,12 @@ Victoria Metrics Image
   {{- $tag -}}
 {{- end -}}
 
+{{- define "vm.cr.image" -}}
+  {{- $image := (fromYaml (include "vm.internal.image" .)).image | default dict -}}
+  {{- $_ := set $image "tag" (include "vm.image.tag" .) -}}
+  {{- tpl (toYaml (omit $image "variant" "registry")) . -}}
+{{- end -}}
+
 {{- define "vm.internal.image" -}}
   {{- $Values := (.helm).Values | default .Values -}}
   {{- $values := $Values -}}
