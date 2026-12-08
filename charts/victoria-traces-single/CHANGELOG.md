@@ -1,6 +1,7 @@
 ## Next release
 
 - exposed the existing `useLegacyNaming` option in `values.yaml` with its current default (`true`) and documented it. Previously it could be set, but wasn't listed in values. When set to `false`, resource names and labels follow the VictoriaMetrics operator convention (e.g. `<type>-<release>` names).
+- bump common chart version 0.4.5 -> 0.4.7
 
 ## v0.1.13
 

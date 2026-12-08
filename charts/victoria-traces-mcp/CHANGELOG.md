@@ -1,6 +1,6 @@
 ## Next release
 
-- TODO
+- bump common chart version 0.4.3 -> 0.4.7
 
 ## v0.2.0
 

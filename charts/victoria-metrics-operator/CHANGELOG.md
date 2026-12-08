@@ -1,6 +1,7 @@
 ## Next release
 
 - add `admissionWebhooks.certManager.ca.privateKey` and `admissionWebhooks.certManager.cert.privateKey` to set `spec.privateKey` (for example `algorithm: ECDSA`) of the cert-manager Certificates for the webhook. Default output is unchanged.
+- bump common chart version 0.4.5 -> 0.4.7
 
 ## v0.69.0
 
