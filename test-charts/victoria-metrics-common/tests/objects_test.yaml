@@ -260,3 +260,20 @@ tests:
       - template: service-port.yaml
         failedTemplate:
           errorPattern: unable to detect service port
+
+  - it: uses the primary http listener name for port overrides
+    template: service-port.yaml
+    set:
+      servicePortOf:
+        http:
+          - name: api
+            value: :8428
+            primary: true
+        service:
+          portOverrides:
+            api:
+              port: 80
+    asserts:
+      - equal:
+          path: vm.servicePort
+          value: "80"
