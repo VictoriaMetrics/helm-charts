@@ -117,3 +117,21 @@ tests:
       - equal:
           path: spec.storage.port
           value: "10491"
+
+  - it: renders image.variant into the tag only
+    set:
+      global:
+        versions:
+          traces: v2.0.0
+      vtcluster:
+        enabled: true
+        spec:
+          vtselect:
+            enabled: true
+            image:
+              variant: scratch
+    asserts:
+      - equal:
+          path: spec.select.image
+          value:
+            tag: v2.0.0-scratch

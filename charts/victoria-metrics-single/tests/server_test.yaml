@@ -120,3 +120,23 @@ tests:
       - equal:
           path: metadata.annotations.component-annotation
           value: component-value
+  - it: license.acceptEULA passes the eula flag and selects the enterprise image
+    set:
+      license.acceptEULA: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].args
+          content: --eula
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: victoriametrics/victoria-metrics:0.1.0-enterprise
+  - it: eula in extraArgs selects the enterprise image
+    set:
+      server.extraArgs.eula: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].args
+          content: --eula
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: victoriametrics/victoria-metrics:0.1.0-enterprise

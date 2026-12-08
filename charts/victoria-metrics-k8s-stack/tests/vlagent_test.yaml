@@ -103,3 +103,21 @@ tests:
       - equal:
           path: metadata.labels["app.kubernetes.io/version"]
           value: v1.55.0
+
+  - it: renders image.variant into the tag only
+    set:
+      global:
+        versions:
+          logs: v1.0.0
+      vlagent:
+        enabled: true
+        spec:
+          image:
+            variant: scratch
+            repository: custom/vlagent
+    asserts:
+      - equal:
+          path: spec.image
+          value:
+            repository: custom/vlagent
+            tag: v1.0.0-scratch

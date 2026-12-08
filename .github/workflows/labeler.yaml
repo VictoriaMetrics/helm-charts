@@ -1,6 +1,6 @@
 name: "Pull Request Labeler"
 on:
-  pull_request_target:
+  pull_request:
     branches:
       - master
 
@@ -8,6 +8,7 @@ permissions: {}
 
 jobs:
   release:
+    if: github.event.pull_request.head.repo.full_name == github.repository
     permissions:
       contents: read
       issues: write

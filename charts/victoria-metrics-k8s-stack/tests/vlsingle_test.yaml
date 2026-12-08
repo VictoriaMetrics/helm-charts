@@ -132,3 +132,34 @@ tests:
       - equal:
           path: metadata.labels["app.kubernetes.io/version"]
           value: v1.55.0
+
+  - it: renders image.variant into the tag only
+    set:
+      global:
+        versions:
+          logs: v1.0.0
+      vlsingle:
+        enabled: true
+        spec:
+          image:
+            variant: scratch
+    asserts:
+      - equal:
+          path: spec.image
+          value:
+            tag: v1.0.0-scratch
+
+  - it: selects the enterprise tag when eula is set in extraArgs
+    set:
+      global:
+        versions:
+          logs: v1.0.0
+      vlsingle:
+        enabled: true
+        spec:
+          extraArgs:
+            eula: "true"
+    asserts:
+      - equal:
+          path: spec.image.tag
+          value: v1.0.0-enterprise

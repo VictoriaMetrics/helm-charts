@@ -111,3 +111,24 @@ tests:
       - equal:
           path: spec.vlselect.extraArgs["vmalert.proxyURL"]
           value: http://vmalert-RELEASE-NAME-victoria-metrics-k8s-stack.NAMESPACE.svc.cluster.local.:8080
+
+  - it: renders image.variant into the tag only
+    set:
+      global:
+        versions:
+          logs: v1.0.0
+        license:
+          key: test
+      vlcluster:
+        enabled: true
+        spec:
+          vlselect:
+            image:
+              variant: scratch
+    asserts:
+      - equal:
+          path: spec.vlselect.image
+          value:
+            tag: v1.0.0-enterprise-scratch
+      - notExists:
+          path: spec.vlinsert.image

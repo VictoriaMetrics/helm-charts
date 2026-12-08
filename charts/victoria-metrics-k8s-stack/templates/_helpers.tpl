@@ -15,6 +15,55 @@ vm.version.label strips an `@sha256:...` digest from an image tag, so it's safe 
   {{- regexReplaceAll "(.*)(@sha.*)" . "${1}" -}}
 {{- end -}}
 
+{{- define "vm.stack.image" -}}
+  {{- $image := deepCopy (.image | default dict) -}}
+  {{- $helm := .helm -}}
+  {{- $version := (($helm).Chart).AppVersion -}}
+  {{- with .key -}}
+    {{- $version = include "vm.versions.resolve" (dict "helm" $helm "key" .) -}}
+  {{- end -}}
+  {{- if or $image.tag $version -}}
+    {{- $helm = merge (dict "Chart" (dict "AppVersion" $version)) (omit $helm "Chart") -}}
+    {{- $image = include "vm.cr.image" (dict "helm" $helm "image" $image "extraArgs" .extraArgs) | fromYaml -}}
+  {{- else -}}
+    {{- $image = omit $image "variant" "registry" -}}
+  {{- end -}}
+  {{- with $image -}}
+    {{- toYaml . -}}
+  {{- end -}}
+{{- end -}}
+
+{{- define "vm.stack.spec.image" -}}
+  {{- $image := include "vm.stack.image" (dict "helm" .helm "image" .spec.image "extraArgs" .spec.extraArgs "key" .key) | fromYaml -}}
+  {{- if $image -}}
+    {{- $_ := set .spec "image" $image -}}
+  {{- else -}}
+    {{- $_ := unset .spec "image" -}}
+  {{- end -}}
+{{- end -}}
+
+{{- define "vm.stack.variant.images" -}}
+  {{- range $spec := .specs -}}
+    {{- if (($spec | default dict).image).variant -}}
+      {{- $_ := include "vm.stack.spec.image" (dict "helm" $.helm "spec" $spec "key" $.key) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- define "vm.stack.cluster.images" -}}
+  {{- $spec := .spec -}}
+  {{- $specs := list -}}
+  {{- range $component := .components -}}
+    {{- $specs = append $specs (index $spec $component) -}}
+  {{- end -}}
+  {{- $_ := include "vm.stack.variant.images" (dict "helm" .helm "specs" $specs "key" .key) -}}
+  {{- if ($spec.requestsLoadBalancer).enabled -}}
+    {{- $balancerSpec := $spec.requestsLoadBalancer.spec | default dict -}}
+    {{- $_ := set $spec.requestsLoadBalancer "spec" $balancerSpec -}}
+    {{- $_ = include "vm.stack.spec.image" (dict "helm" .helm "spec" $balancerSpec) -}}
+  {{- end -}}
+{{- end -}}
+
 {{- define "vm.read.endpoint" -}}
   {{- $Values := (.helm).Values | default .Values -}}
   {{- $endpoint := dict -}}
@@ -174,6 +223,11 @@ vm.version.label strips an `@sha256:...` digest from an image tag, so it's safe 
   {{- else -}}
     {{- $license = dict -}}
   {{- end -}}
+  {{- if eq (include "vm.license.eula" .) "true" -}}
+    {{- $_ := set $license "acceptEULA" true -}}
+  {{- else -}}
+    {{- $_ := unset $license "acceptEULA" -}}
+  {{- end -}}
   {{- with $license -}}
     {{- toYaml . -}}
   {{- end -}}
@@ -183,7 +237,7 @@ vm.version.label strips an `@sha256:...` digest from an image tag, so it's safe 
 {{- define "vm.alert.spec" -}}
   {{- $Values := (.helm).Values | default .Values }}
   {{- $Chart := (.helm).Chart | default .Chart }}
-  {{- $image := dict "tag" (include "vm.image.tag" .) }}
+  {{- $image := include "vm.cr.image" . | fromYaml }}
   {{- $extraArgs := dict "remoteWrite.disablePathAppend" "true" -}}
   {{- $fullname := include "vm.managed.fullname" . }}
   {{- if $Values.vmalert.templateFiles -}}
@@ -192,7 +246,7 @@ vm.version.label strips an `@sha256:...` digest from an image tag, so it's safe 
   {{- end -}}
   {{- $vmAlertTemplates := include "vm.alert.templates" . | fromYaml -}}
   {{- $vmAlertRemotes := include "vm.alert.remotes" . | fromYaml -}}
-  {{- $spec := dict "extraArgs" $extraArgs "image" $image -}}
+  {{- $spec := dict "extraArgs" $extraArgs -}}
   {{- with (include "vm.license.global" .) -}}
     {{- $_ := set $spec "license" (fromYaml .) -}}
   {{- end -}}
@@ -219,6 +273,7 @@ vm.version.label strips an `@sha256:...` digest from an image tag, so it's safe 
       {{- $_ := set $output.extraArgs "external.url" (include "vm-k8s-stack.grafana.addr" .) -}}
     {{- end -}}
   {{- end -}}
+  {{- $_ := set $output "image" $image -}}
   {{- tpl ($output | toYaml) . -}}
 {{- end -}}
 
@@ -229,7 +284,7 @@ vm.version.label strips an `@sha256:...` digest from an image tag, so it's safe 
   {{- $Values := (.helm).Values | default .Values }}
   {{- $agentKey := .agentKey | default "vmagent" -}}
   {{- $agentValues := index $Values $agentKey -}}
-  {{- $image := dict "tag" (include "vm.image.tag" .) }}
+  {{- $image := include "vm.cr.image" . | fromYaml }}
   {{- $remoteWrites := $agentValues.additionalRemoteWrites | default list }}
   {{- $rws := $agentValues.spec.remoteWrite | default list }}
   {{- $writeEndpoint := .writeEndpoint | default (include "vm.prometheus.write" .) -}}
@@ -245,8 +300,9 @@ vm.version.label strips an `@sha256:...` digest from an image tag, so it's safe 
   {{- with (include "vm.license.global" .) -}}
     {{- $_ := set $spec "license" (fromYaml .) -}}
   {{- end -}}
-  {{- $_ := set $spec "image" $image -}}
-  {{- tpl (mergeOverwrite (deepCopy $agentValues.spec) (deepCopy $spec) | toYaml) . -}}
+  {{- $output := mergeOverwrite (deepCopy $agentValues.spec) (deepCopy $spec) -}}
+  {{- $_ := set $output "image" $image -}}
+  {{- tpl ($output | toYaml) . -}}
 {{- end }}
 
 {{- /* Populates .vm, .vl and .vt on the context with read/write URL components */ -}}
@@ -324,7 +380,7 @@ vm.version.label strips an `@sha256:...` digest from an image tag, so it's safe 
 {{- /* VMAuth spec */ -}}
 {{- define "vm.auth.spec" -}}
   {{- $Values := (.helm).Values | default .Values }}
-  {{- $image := dict "tag" (include "vm.image.tag" .) }}
+  {{- $image := include "vm.cr.image" . | fromYaml }}
   {{- include "vm.auth.context" . -}}
   {{- $spec := deepCopy $Values.vmauth.spec }}
   {{- if $spec.unauthorizedUserAccessSpec }}
@@ -340,7 +396,7 @@ vm.version.label strips an `@sha256:...` digest from an image tag, so it's safe 
       {{- end -}}
     {{- end -}}
   {{- end -}}
-  {{- $_ := set $spec "image" (mergeOverwrite (deepCopy $image) (deepCopy ($spec.image | default dict))) -}}
+  {{- $_ := set $spec "image" $image -}}
   {{- with (include "vm.license.global" .) -}}
     {{- $_ := set $spec "license" (fromYaml .) -}}
   {{- end -}}
@@ -385,18 +441,20 @@ vm.version.label strips an `@sha256:...` digest from an image tag, so it's safe 
 {{- define "vm.single.spec" -}}
   {{- $Values := (.helm).Values | default .Values }}
   {{- $Chart := (.helm).Chart | default .Chart }}
-  {{- $image := dict "tag" (include "vm.image.tag" .) }}
+  {{- $image := include "vm.cr.image" . | fromYaml }}
   {{- $extraArgs := dict -}}
   {{- $_ := set . "style" "managed" -}}
   {{- if $Values.vmalert.enabled }}
     {{- $_ := set . "appKey" (list "vmalert" "spec") }}
     {{- $_ := set $extraArgs "vmalert.proxyURL" (include "vm.url" .) -}}
   {{- end -}}
-  {{- $spec := dict "extraArgs" $extraArgs "image" $image -}}
+  {{- $spec := dict "extraArgs" $extraArgs -}}
   {{- with (include "vm.license.global" .) -}}
     {{- $_ := set $spec "license" (fromYaml .) -}}
   {{- end -}}
-  {{- tpl (deepCopy $Values.vmsingle.spec | mergeOverwrite $spec | toYaml) . -}}
+  {{- $output := deepCopy $Values.vmsingle.spec | mergeOverwrite $spec -}}
+  {{- $_ := set $output "image" $image -}}
+  {{- tpl ($output | toYaml) . -}}
 {{- end }}
 
 {{- /* Cluster spec */ -}}
@@ -422,11 +480,7 @@ vm.version.label strips an `@sha256:...` digest from an image tag, so it's safe 
   {{- with (include "vm.license.global" .) -}}
     {{- $_ := set $clusterSpec "license" (fromYaml .) -}}
   {{- end -}}
-  {{- if ($clusterSpec.requestsLoadBalancer).enabled }}
-    {{- $balancerSpec := $clusterSpec.requestsLoadBalancer.spec | default dict }}
-    {{- $authImage := dict "image" (dict "tag" (include "vm.image.tag" .)) }}
-    {{- $_ := set $clusterSpec.requestsLoadBalancer "spec" (mergeOverwrite $authImage $balancerSpec) }}
-  {{- end }}
+  {{- $_ := include "vm.stack.cluster.images" (dict "helm" .helm "spec" $clusterSpec "components" (list "vmselect" "vminsert" "vmstorage")) }}
   {{- $clusterSpec = mergeOverwrite (dict "vmselect" $selectSpec) $clusterSpec }}
   {{- if not $clusterSpec.vmselect.enabled -}}
     {{- $_ := unset $clusterSpec "vmselect" -}}
@@ -451,18 +505,17 @@ vm.version.label strips an `@sha256:...` digest from an image tag, so it's safe 
   {{- with (include "vm.license.global" .) -}}
     {{- $_ := set $distributedSpec "license" (fromYaml .) -}}
   {{- end -}}
-  {{- if ($clusterSpec.requestsLoadBalancer).enabled }}
-    {{- $balancerSpec := $clusterSpec.requestsLoadBalancer.spec | default dict }}
-    {{- $authImage := dict "image" (dict "tag" (include "vm.image.tag" .)) }}
-    {{- $_ := set $clusterSpec.requestsLoadBalancer "spec" (mergeOverwrite $authImage $balancerSpec) }}
-  {{- end }}
+  {{- $_ := include "vm.stack.cluster.images" (dict "helm" .helm "spec" $clusterSpec "components" (list "vmselect" "vminsert" "vmstorage")) }}
   {{- $clusterSpec = mergeOverwrite (dict "vmselect" $selectSpec) $clusterSpec }}
-  {{- $distributedSpec = mergeOverwrite (dict "zoneCommon" (dict "vmcluster" (dict "spec" $clusterSpec))) $distributedSpec }}
-
-  {{- $agentSpec := deepCopy ((($distributedSpec.zoneCommon).vmagent).spec | default dict) }}
-  {{- $image := dict "tag" (include "vm.image.tag" .) }}
-  {{- $_ := set $agentSpec "image" $image -}}
-  {{- $distributedSpec = mergeOverwrite (dict "zoneCommon" (dict "vmagent" (dict "spec" $agentSpec))) $distributedSpec }}
+  {{- $zoneCommon := $distributedSpec.zoneCommon | default dict }}
+  {{- $_ := set $distributedSpec "zoneCommon" $zoneCommon }}
+  {{- $_ := set $zoneCommon "vmcluster" ($zoneCommon.vmcluster | default dict) }}
+  {{- $_ := set $zoneCommon.vmcluster "spec" $clusterSpec }}
+  {{- $_ := set $zoneCommon "vmagent" ($zoneCommon.vmagent | default dict) }}
+  {{- $agentSpec := $zoneCommon.vmagent.spec | default dict }}
+  {{- $_ := set $zoneCommon.vmagent "spec" $agentSpec }}
+  {{- $_ := include "vm.stack.spec.image" (dict "helm" .helm "spec" $agentSpec) }}
+  {{- $_ := include "vm.stack.variant.images" (dict "helm" .helm "specs" (list ($zoneCommon.vmsingle).spec)) }}
   {{- tpl (toYaml $distributedSpec) . -}}
 {{- end -}}
 
@@ -622,12 +675,7 @@ vm.version.label strips an `@sha256:...` digest from an image tag, so it's safe 
     {{- $_ := set $spec "license" (fromYaml .) -}}
   {{- end -}}
   {{- $mergedSpec := mergeOverwrite (deepCopy $agentValues.spec) (deepCopy $spec) -}}
-  {{- if not (($mergedSpec.image).tag) -}}
-    {{- $version := include "vm.versions.resolve" (dict "helm" .helm "key" "logs") -}}
-    {{- with $version -}}
-      {{- $_ := set $mergedSpec "image" (mergeOverwrite ($mergedSpec.image | default dict) (dict "tag" .)) -}}
-    {{- end -}}
-  {{- end -}}
+  {{- $_ := include "vm.stack.spec.image" (dict "helm" .helm "spec" $mergedSpec "key" "logs") -}}
   {{- $mergedSpec | toYaml -}}
 {{- end }}
 
@@ -644,12 +692,7 @@ vm.version.label strips an `@sha256:...` digest from an image tag, so it's safe 
     {{- $_ := set $spec "license" (fromYaml .) -}}
   {{- end -}}
   {{- $mergedSpec := deepCopy $Values.vlsingle.spec | mergeOverwrite $spec -}}
-  {{- if not (($mergedSpec.image).tag) -}}
-    {{- $version := include "vm.versions.resolve" (dict "helm" .helm "key" "logs") -}}
-    {{- with $version -}}
-      {{- $_ := set $mergedSpec "image" (mergeOverwrite ($mergedSpec.image | default dict) (dict "tag" .)) -}}
-    {{- end -}}
-  {{- end -}}
+  {{- $_ := include "vm.stack.spec.image" (dict "helm" .helm "spec" $mergedSpec "key" "logs") -}}
   {{- $mergedSpec | toYaml -}}
 {{- end }}
 
@@ -672,11 +715,7 @@ vm.version.label strips an `@sha256:...` digest from an image tag, so it's safe 
   {{- with (include "vm.license.global" .) -}}
     {{- $_ := set $clusterSpec "license" (fromYaml .) -}}
   {{- end -}}
-  {{- if ($clusterSpec.requestsLoadBalancer).enabled }}
-    {{- $balancerSpec := $clusterSpec.requestsLoadBalancer.spec | default dict }}
-    {{- $authImage := dict "image" (dict "tag" (include "vm.image.tag" .)) }}
-    {{- $_ := set $clusterSpec.requestsLoadBalancer "spec" (mergeOverwrite $authImage $balancerSpec) }}
-  {{- end }}
+  {{- $_ := include "vm.stack.cluster.images" (dict "helm" .helm "spec" $clusterSpec "components" (list "vlselect" "vlinsert" "vlstorage") "key" "logs") }}
   {{- $clusterSpec = mergeOverwrite (dict "vlselect" (include "vl.select.spec" . | fromYaml)) $clusterSpec }}
   {{- if not $clusterSpec.vlselect.enabled -}}
     {{- $_ := unset $clusterSpec "vlselect" -}}
@@ -700,13 +739,13 @@ vm.version.label strips an `@sha256:...` digest from an image tag, so it's safe 
   {{- with (include "vm.license.global" .) -}}
     {{- $_ := set $distributedSpec "license" (fromYaml .) -}}
   {{- end -}}
-  {{- if ($clusterSpec.requestsLoadBalancer).enabled }}
-    {{- $balancerSpec := $clusterSpec.requestsLoadBalancer.spec | default dict }}
-    {{- $authImage := dict "image" (dict "tag" (include "vm.image.tag" .)) }}
-    {{- $_ := set $clusterSpec.requestsLoadBalancer "spec" (mergeOverwrite $authImage $balancerSpec) }}
-  {{- end }}
+  {{- $_ := include "vm.stack.cluster.images" (dict "helm" .helm "spec" $clusterSpec "components" (list "vlselect" "vlinsert" "vlstorage") "key" "logs") }}
   {{- $clusterSpec = mergeOverwrite (dict "vlselect" $selectSpec) $clusterSpec }}
-  {{- $distributedSpec = mergeOverwrite (dict "zoneCommon" (dict "vlcluster" (dict "spec" $clusterSpec))) $distributedSpec }}
+  {{- $zoneCommon := $distributedSpec.zoneCommon | default dict }}
+  {{- $_ := set $distributedSpec "zoneCommon" $zoneCommon }}
+  {{- $_ := set $zoneCommon "vlcluster" ($zoneCommon.vlcluster | default dict) }}
+  {{- $_ := set $zoneCommon.vlcluster "spec" $clusterSpec }}
+  {{- $_ := include "vm.stack.variant.images" (dict "helm" .helm "specs" (list ($zoneCommon.vlagent).spec ($zoneCommon.vlsingle).spec) "key" "logs") }}
   {{- tpl (toYaml $distributedSpec) . -}}
 {{- end -}}
 
@@ -754,12 +793,7 @@ vm.version.label strips an `@sha256:...` digest from an image tag, so it's safe 
     {{- $_ := set $spec "license" (fromYaml .) -}}
   {{- end -}}
   {{- $mergedSpec := deepCopy $Values.vtsingle.spec | mergeOverwrite $spec -}}
-  {{- if not (($mergedSpec.image).tag) -}}
-    {{- $version := include "vm.versions.resolve" (dict "helm" .helm "key" "traces") -}}
-    {{- with $version -}}
-      {{- $_ := set $mergedSpec "image" (mergeOverwrite ($mergedSpec.image | default dict) (dict "tag" .)) -}}
-    {{- end -}}
-  {{- end -}}
+  {{- $_ := include "vm.stack.spec.image" (dict "helm" .helm "spec" $mergedSpec "key" "traces") -}}
   {{- $mergedSpec | toYaml -}}
 {{- end }}
 
@@ -785,6 +819,7 @@ vm.version.label strips an `@sha256:...` digest from an image tag, so it's safe 
   {{- $vtstorage := deepCopy ($clusterSpec.vtstorage | default dict) -}}
   {{- $_ := unset $clusterSpec "vtstorage" -}}
   {{- $_ := set $clusterSpec "storage" $vtstorage -}}
+  {{- $_ := include "vm.stack.cluster.images" (dict "helm" .helm "spec" $clusterSpec "components" (list "select" "insert" "storage") "key" "traces") }}
   {{- tpl (toYaml $clusterSpec) . -}}
 {{- end -}}
 

@@ -173,3 +173,41 @@ tests:
       - equal:
           path: spec.zones[1].name
           value: us-east-1
+
+  - it: renders image.variant into the tag only
+    set:
+      global:
+        versions:
+          logs: v1.0.0
+      vldistributed:
+        enabled: true
+        spec:
+          zoneCommon:
+            vlcluster:
+              spec:
+                vlselect:
+                  image:
+                    variant: scratch
+            vlagent:
+              spec:
+                image:
+                  variant: scratch
+                  repository: custom/vlagent
+            vlsingle:
+              spec:
+                image:
+                  variant: scratch
+    asserts:
+      - equal:
+          path: spec.zoneCommon.vlcluster.spec.vlselect.image
+          value:
+            tag: v1.0.0-scratch
+      - equal:
+          path: spec.zoneCommon.vlagent.spec.image
+          value:
+            repository: custom/vlagent
+            tag: v1.0.0-scratch
+      - equal:
+          path: spec.zoneCommon.vlsingle.spec.image
+          value:
+            tag: v1.0.0-scratch
