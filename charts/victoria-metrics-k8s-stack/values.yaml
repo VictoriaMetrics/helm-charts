@@ -254,7 +254,7 @@ syncJob:
   enabled: true
   image:
     repository: ghcr.io/victoriametrics/sync-job
-    tag: v0.0.19
+    tag: v0.0.20
     pullPolicy: IfNotPresent
   # -- Image pull secrets for the sync-job Pod. Needed when `image.repository` points at a
   # private registry. Falls back to `global.imagePullSecrets` when not set.
@@ -342,6 +342,9 @@ defaultRules:
   #     for: 15m
   #     labels:
   #       severity: critical
+  # KubeletServerCertificateExpiration{severity="warning"}:
+  #   spec:
+  #     expr: kubelet_certificate_manager_server_ttl_seconds < 345600
   # -- Rule group properties. Keys must match upstream group names exactly.
   # `enabled` may be a template expression (e.g. `{{ .Values.kubeScheduler.enabled }}`), rendered before use.
   groups:
