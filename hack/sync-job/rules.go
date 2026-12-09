@@ -7,6 +7,7 @@ import (
 	"log"
 	"maps"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -64,14 +65,7 @@ func reconcileRules(ctx context.Context, kube *syncClient, cfg *rulesConfig, com
 			}
 			filtered := make([]rule, 0, len(g.Rules))
 			for _, r := range g.Rules {
-				name := r.Alert
-				if name == "" {
-					name = r.Record
-				}
-				if ro, ok := cfg.Rules[name]; ok && ro.Enabled != nil && !*ro.Enabled {
-					continue
-				}
-				if ro, ok := gc.Rules[name]; ok && ro.Enabled != nil && !*ro.Enabled {
+				if ruleDisabled(matchingOverrides(cfg.Rules, r)) || ruleDisabled(matchingOverrides(gc.Rules, r)) {
 					continue
 				}
 				filtered = append(filtered, r)
@@ -162,17 +156,14 @@ func patchRuleGroup(g *ruleGroup, cfg *rulesConfig, common commonConfig) {
 }
 
 func applyRuleDefaults(r *rule, cfg *rulesConfig, groupName string) {
+	upstream := rule{Alert: r.Alert, Record: r.Record, Labels: maps.Clone(r.Labels)}
 	mergeRule(r, cfg.Common.Rule.Spec)
 	if r.Alert != "" {
 		mergeRule(r, cfg.Common.Alerting.Spec)
 	} else if r.Record != "" {
 		mergeRule(r, cfg.Common.Recording.Spec)
 	}
-	name := r.Alert
-	if name == "" {
-		name = r.Record
-	}
-	if ro, ok := cfg.Rules[name]; ok {
+	for _, ro := range matchingOverrides(cfg.Rules, upstream) {
 		mergeRule(r, ro.Spec)
 	}
 	gc, _ := lookupGroup(cfg.Groups, groupName)
@@ -182,9 +173,112 @@ func applyRuleDefaults(r *rule, cfg *rulesConfig, groupName string) {
 	} else if r.Record != "" {
 		mergeRule(r, gc.Recording.Spec)
 	}
-	if ro, ok := gc.Rules[name]; ok {
+	for _, ro := range matchingOverrides(gc.Rules, upstream) {
 		mergeRule(r, ro.Spec)
 	}
+}
+
+type ruleSelector struct {
+	name    string
+	filters []metricsql.LabelFilter
+}
+
+func parseRuleSelector(key string) (ruleSelector, error) {
+	if !strings.Contains(key, "{") {
+		return ruleSelector{name: key}, nil
+	}
+	invalid := fmt.Errorf("invalid rule key %q: expected a rule name with optional label filters, e.g. `Alert{severity=\"warning\"}`", key)
+	e, err := metricsql.Parse(key)
+	if err != nil {
+		return ruleSelector{}, fmt.Errorf("%w: %w", invalid, err)
+	}
+	me, ok := e.(*metricsql.MetricExpr)
+	if !ok || len(me.LabelFilterss) != 1 {
+		return ruleSelector{}, invalid
+	}
+	lfs := me.LabelFilterss[0]
+	if len(lfs) == 0 || lfs[0].Label != "__name__" || lfs[0].IsRegexp || lfs[0].IsNegative {
+		return ruleSelector{}, invalid
+	}
+	for _, lf := range lfs[1:] {
+		if lf.IsRegexp {
+			if _, err := regexp.Compile(anchored(lf.Value)); err != nil {
+				return ruleSelector{}, fmt.Errorf("%w: %w", invalid, err)
+			}
+		}
+	}
+	return ruleSelector{name: lfs[0].Value, filters: lfs[1:]}, nil
+}
+
+func anchored(re string) string {
+	return "^(?:" + re + ")$"
+}
+
+func (s ruleSelector) matches(r rule) bool {
+	name := r.Alert
+	if name == "" {
+		name = r.Record
+	}
+	if s.name != name {
+		return false
+	}
+	for _, f := range s.filters {
+		v := r.Labels[f.Label]
+		ok := v == f.Value
+		if f.IsRegexp {
+			ok = regexp.MustCompile(anchored(f.Value)).MatchString(v)
+		}
+		if ok == f.IsNegative {
+			return false
+		}
+	}
+	return true
+}
+
+func matchingOverrides(overrides map[string]ruleOverride, r rule) []ruleOverride {
+	type match struct {
+		key     string
+		exact   int
+		filters int
+	}
+	var matches []match
+	for key := range overrides {
+		sel, err := parseRuleSelector(key)
+		if err != nil || !sel.matches(r) {
+			continue
+		}
+		m := match{key: key, filters: len(sel.filters)}
+		for _, f := range sel.filters {
+			if !f.IsRegexp && !f.IsNegative {
+				m.exact++
+			}
+		}
+		matches = append(matches, m)
+	}
+	slices.SortFunc(matches, func(a, b match) int {
+		if a.exact != b.exact {
+			return a.exact - b.exact
+		}
+		if a.filters != b.filters {
+			return a.filters - b.filters
+		}
+		return strings.Compare(a.key, b.key)
+	})
+	result := make([]ruleOverride, 0, len(matches))
+	for _, m := range matches {
+		result = append(result, overrides[m.key])
+	}
+	return result
+}
+
+func ruleDisabled(overrides []ruleOverride) bool {
+	disabled := false
+	for _, ro := range overrides {
+		if ro.Enabled != nil {
+			disabled = !*ro.Enabled
+		}
+	}
+	return disabled
 }
 
 // lookupGroup finds a groupOverride for the given upstream group name, trying:

@@ -222,3 +222,14 @@ dashboards:
 		t.Fatalf("regex: got %v, want empty string", got.Regex)
 	}
 }
+
+func TestLoadConfigInvalidRuleKey(t *testing.T) {
+	for _, body := range []string{
+		"rules:\n  rules:\n    'A{severity=':\n      enabled: false\n",
+		"rules:\n  groups:\n    kubelet:\n      rules:\n        '{severity=\"warning\"}':\n          enabled: false\n",
+	} {
+		if _, err := loadConfig(writeConfigFile(t, body)); err == nil {
+			t.Fatalf("expected error for config:\n%s", body)
+		}
+	}
+}

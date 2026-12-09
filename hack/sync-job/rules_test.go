@@ -1147,3 +1147,86 @@ func TestPatchRuleGroup(t *testing.T) {
 		}
 	})
 }
+
+func TestLabelScopedRuleOverrides(t *testing.T) {
+	warning := rule{Alert: "KubeletServerCertificateExpiration", Expr: "ttl < 604800", Labels: map[string]string{"severity": "warning"}}
+	critical := rule{Alert: "KubeletServerCertificateExpiration", Expr: "ttl < 86400", Labels: map[string]string{"severity": "critical"}}
+	disabled := false
+	enabled := true
+
+	f := func(overrides map[string]ruleOverride, r rule, wantExpr string, wantDisabled bool) {
+		t.Helper()
+		cfg := &rulesConfig{Rules: overrides}
+		if got := ruleDisabled(matchingOverrides(cfg.Rules, r)); got != wantDisabled {
+			t.Fatalf("disabled: got %v, want %v", got, wantDisabled)
+		}
+		r.Labels = maps.Clone(r.Labels)
+		applyRuleDefaults(&r, cfg, "")
+		if r.Expr != wantExpr {
+			t.Fatalf("expr: got %q, want %q", r.Expr, wantExpr)
+		}
+	}
+
+	scoped := map[string]ruleOverride{`KubeletServerCertificateExpiration{severity="warning"}`: {Spec: rule{Expr: "ttl < 345600"}}}
+	f(scoped, warning, "ttl < 345600", false)
+	f(scoped, critical, "ttl < 86400", false)
+
+	f(map[string]ruleOverride{`KubeletServerCertificateExpiration{severity=~"warn.*"}`: {Spec: rule{Expr: "x"}}}, warning, "x", false)
+	f(map[string]ruleOverride{`KubeletServerCertificateExpiration{severity!="warning"}`: {Spec: rule{Expr: "x"}}}, warning, "ttl < 604800", false)
+	f(map[string]ruleOverride{`KubeletServerCertificateExpiration{severity!~"crit.*"}`: {Spec: rule{Expr: "x"}}}, warning, "x", false)
+	f(map[string]ruleOverride{`Other{severity="warning"}`: {Spec: rule{Expr: "x"}}}, warning, "ttl < 604800", false)
+
+	f(map[string]ruleOverride{
+		"KubeletServerCertificateExpiration":                     {Spec: rule{Expr: "bare"}},
+		`KubeletServerCertificateExpiration{severity="warning"}`: {Spec: rule{Expr: "scoped"}},
+	}, warning, "scoped", false)
+
+	f(map[string]ruleOverride{
+		`KubeletServerCertificateExpiration{severity="warning"}`: {Spec: rule{Expr: "exact"}},
+		`KubeletServerCertificateExpiration{severity=~".*"}`:     {Spec: rule{Expr: "regexp"}},
+	}, warning, "exact", false)
+	f(map[string]ruleOverride{
+		`KubeletServerCertificateExpiration{severity="warning"}`:              {Spec: rule{Expr: "exact"}},
+		`KubeletServerCertificateExpiration{severity=~".*",team!="platform"}`: {Spec: rule{Expr: "broad"}},
+	}, warning, "exact", false)
+	f(map[string]ruleOverride{
+		`KubeletServerCertificateExpiration{severity=~".*"}`:                  {Spec: rule{Expr: "one"}},
+		`KubeletServerCertificateExpiration{severity=~".*",team!="platform"}`: {Spec: rule{Expr: "two"}},
+	}, warning, "two", false)
+
+	f(map[string]ruleOverride{`KubeletServerCertificateExpiration{severity="warning"}`: {Enabled: &disabled}}, warning, "ttl < 604800", true)
+	f(map[string]ruleOverride{`KubeletServerCertificateExpiration{severity="warning"}`: {Enabled: &disabled}}, critical, "ttl < 86400", false)
+	f(map[string]ruleOverride{
+		"KubeletServerCertificateExpiration":                      {Enabled: &disabled},
+		`KubeletServerCertificateExpiration{severity="critical"}`: {Enabled: &enabled},
+	}, critical, "ttl < 86400", false)
+
+	r := warning
+	r.Labels = maps.Clone(r.Labels)
+	cfg := &rulesConfig{
+		Common: rulesCommonConfig{Alerting: ruleOverride{Spec: rule{Labels: map[string]string{"severity": "critical"}}}},
+		Rules:  scoped,
+	}
+	applyRuleDefaults(&r, cfg, "")
+	if r.Expr != "ttl < 345600" {
+		t.Fatalf("label filters must match upstream labels; got expr %q", r.Expr)
+	}
+}
+
+func TestParseRuleSelector(t *testing.T) {
+	f := func(key string, wantErr bool) {
+		t.Helper()
+		if _, err := parseRuleSelector(key); (err != nil) != wantErr {
+			t.Fatalf("parseRuleSelector(%q): unexpected error %v", key, err)
+		}
+	}
+	f("KubeletServerCertificateExpiration", false)
+	f("node:node_num_cpu:sum", false)
+	f(`A{severity="warning"}`, false)
+	f(`A{severity="warning",team=~"a|b"}`, false)
+	f(`{severity="warning"}`, true)
+	f(`A{severity="warning" or team="b"}`, true)
+	f(`sum(A{severity="warning"})`, true)
+	f(`A{severity=~"("}`, true)
+	f(`A{severity=`, true)
+}
