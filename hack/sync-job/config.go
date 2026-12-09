@@ -121,6 +121,18 @@ func loadConfig(path string) (*config, error) {
 	if err := yaml.Unmarshal(data, &cfg); err != nil {
 		return nil, fmt.Errorf("parse config: %w", err)
 	}
+	for key := range cfg.Rules.Rules {
+		if _, err := parseRuleSelector(key); err != nil {
+			return nil, fmt.Errorf("rules.rules: %w", err)
+		}
+	}
+	for groupName, gc := range cfg.Rules.Groups {
+		for key := range gc.Rules {
+			if _, err := parseRuleSelector(key); err != nil {
+				return nil, fmt.Errorf("rules.groups.%s.rules: %w", groupName, err)
+			}
+		}
+	}
 	if cfg.Common.ClusterLabel == "" {
 		cfg.Common.ClusterLabel = "cluster"
 	}

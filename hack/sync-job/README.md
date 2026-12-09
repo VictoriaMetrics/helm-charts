@@ -91,9 +91,12 @@ rules:
     recording: {}    # merged into every recording rule
     labels: {}
     annotations: {}
-  rules:             # per-rule overrides keyed by alert or record name
+  rules:             # per-rule overrides keyed by alert or record name, optionally with label filters
     CPUThrottlingHigh:
       enabled: false
+    KubeletServerCertificateExpiration{severity="warning"}:
+      spec:
+        expr: kubelet_certificate_manager_server_ttl_seconds < 345600
   groups:            # per-group overrides keyed by upstream group name
     kubernetes-apps:
       enabled: true
@@ -119,6 +122,15 @@ Group keys under `rules.groups` are matched against upstream group names in this
 1. Exact match — `kubernetes-apps`
 2. Without `.rules` suffix — `kubelet` matches `kubelet.rules`
 3. camelCase — `kubernetesApps` matches `kubernetes-apps`
+
+### Rule override keys
+
+Keys under `rules.rules` and `rules.groups.<name>.rules` are an alert or record name, optionally followed by label filters
+(`=`, `!=`, `=~`, `!~`) matched against the upstream rule's labels, e.g. `KubeletServerCertificateExpiration{severity="warning"}`.
+This targets one of several upstream rules that share a name. When several keys match a rule, overrides are applied from the
+least specific key to the most specific one, so later ones win: keys with more exact (`=`) filters are more specific, then keys
+with more filters of any kind, then keys are ordered alphabetically. For example, `A{severity="warning"}` wins over
+`A{severity=~".*"}`, which wins over the bare `A`.
 
 ### Expression patching
 
