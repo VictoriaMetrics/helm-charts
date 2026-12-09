@@ -1,6 +1,6 @@
 ## Next release
 
-- TODO
+- allow `defaultRules.rules` and `defaultRules.groups.<name>.rules` keys with label filters: `rule_name{label_name="label_value"}`, to override one of several upstream rules that share a name. See [#3386](https://github.com/VictoriaMetrics/helm-charts/issues/3386).
 
 ## v0.100.1
 
