@@ -1,5 +1,13 @@
 ## Next release
 
+- TODO
+
+## v1.12.22
+
+**Release date:** 10 Dec 2026
+
+![Helm: v3](https://img.shields.io/badge/Helm-v3.14%2B-informational?color=informational&logo=helm&link=https%3A%2F%2Fgithub.com%2Fhelm%2Fhelm%2Freleases%2Ftag%2Fv3.14.0) ![AppVersion: v1.34.0](https://img.shields.io/badge/v1.34.0-success?logo=VictoriaMetrics&labelColor=gray&link=https%3A%2F%2Fdocs.victoriametrics.com%2Fanomaly-detection%2Fchangelog%2F%23v1340)
+
 - create the ServiceAccount configured with `serviceAccount.*` values and run pods with it. Previously these values were ignored.
 - upgraded [`vmanomaly`](https://docs.victoriametrics.com/anomaly-detection/) to [1.34.0](https://docs.victoriametrics.com/anomaly-detection/changelog/#v1340). It no longer starts with configs that use the removed `holtwinters`, `isolation_forest_univariate` or `isolation_forest_multivariate` models; migrate them before upgrading, see the [changelog](https://docs.victoriametrics.com/anomaly-detection/changelog/#v1340).
 - exposed the existing `useLegacyNaming` option in `values.yaml` with its current default (`true`) and documented it. Previously it could be set, but wasn't listed in values. When set to `false`, resource names and labels follow the VictoriaMetrics operator convention (e.g. `<type>-<release>` names).
