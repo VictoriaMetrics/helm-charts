@@ -1,7 +1,7 @@
 ## Next release
 
 - create the ServiceAccount configured with `serviceAccount.*` values and run pods with it. Previously these values were ignored.
-- upgraded [`vmanomaly`](https://docs.victoriametrics.com/anomaly-detection/) to [1.33.2](https://docs.victoriametrics.com/anomaly-detection/changelog/#v1332)
+- upgraded [`vmanomaly`](https://docs.victoriametrics.com/anomaly-detection/) to [1.34.0](https://docs.victoriametrics.com/anomaly-detection/changelog/#v1340). It no longer starts with configs that use the removed `holtwinters`, `isolation_forest_univariate` or `isolation_forest_multivariate` models; migrate them before upgrading, see the [changelog](https://docs.victoriametrics.com/anomaly-detection/changelog/#v1340).
 - exposed the existing `useLegacyNaming` option in `values.yaml` with its current default (`true`) and documented it. Previously it could be set, but wasn't listed in values. When set to `false`, resource names and labels follow the VictoriaMetrics operator convention (e.g. `<type>-<release>` names).
 - bump common chart version 0.4.5 -> 0.4.7
 
