@@ -1,0 +1,323 @@
+suite: Deployment
+templates:
+  - deployment.yaml
+set:
+  vmanomaly.entrypoint: http://vmanomaly:8490
+tests:
+  - it: runs one replica by default
+    asserts:
+      - equal:
+          path: spec.replicas
+          value: 1
+      - notExists:
+          path: spec.strategy
+
+  - it: sets the configured replica count
+    set:
+      replicaCount: 3
+    asserts:
+      - equal:
+          path: spec.replicas
+          value: 3
+
+  - it: omits replicas when HPA is enabled
+    set:
+      replicaCount: 3
+      horizontalPodAutoscaler.enabled: true
+    asserts:
+      - notExists:
+          path: spec.replicas
+
+  - it: renders strategy and terminationGracePeriodSeconds
+    set:
+      strategy:
+        type: RollingUpdate
+        rollingUpdate:
+          maxUnavailable: 0
+      terminationGracePeriodSeconds: 120
+    asserts:
+      - equal:
+          path: spec.strategy.rollingUpdate.maxUnavailable
+          value: 0
+      - equal:
+          path: spec.template.spec.terminationGracePeriodSeconds
+          value: 120
+
+  - it: defaults topologySpreadConstraints labelSelector to selector labels
+    set:
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+    asserts:
+      - equal:
+          path: spec.template.spec.topologySpreadConstraints[0].topologyKey
+          value: topology.kubernetes.io/zone
+      - equal:
+          path: spec.template.spec.topologySpreadConstraints[0].labelSelector.matchLabels["app.kubernetes.io/name"]
+          value: vmanomalymcp
+
+  - it: keeps an explicit topologySpreadConstraints labelSelector
+    set:
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              foo: bar
+    asserts:
+      - equal:
+          path: spec.template.spec.topologySpreadConstraints[0].labelSelector.matchLabels
+          value:
+            foo: bar
+
+  - it: sources bearerToken from a secret when given a map
+    set:
+      vmanomaly.bearerToken:
+        secretKeyRef:
+          name: vmanomaly-token
+          key: token
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: VMANOMALY_BEARER_TOKEN
+            valueFrom:
+              secretKeyRef:
+                name: vmanomaly-token
+                key: token
+
+  - it: keeps a plain bearerToken string inline
+    set:
+      vmanomaly.bearerToken: some-token
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: VMANOMALY_BEARER_TOKEN
+            value: some-token
+
+  - it: uses the configured serviceAccount.name even when create is false
+    set:
+      serviceAccount.create: false
+      serviceAccount.name: existing-sa
+    asserts:
+      - equal:
+          path: spec.template.spec.serviceAccountName
+          value: existing-sa
+
+  - it: still sets a fallback serviceAccountName when create is false and name is unset
+    set:
+      serviceAccount.create: false
+    asserts:
+      - equal:
+          path: spec.template.spec.serviceAccountName
+          value: vmanomalymcp-RELEASE-NAME
+
+  - it: renders a templated serviceAccount name
+    set:
+      serviceAccount.name: "{{ .Release.Name }}-sa"
+    asserts:
+      - equal:
+          path: spec.template.spec.serviceAccountName
+          value: RELEASE-NAME-sa
+
+  - it: does not let podLabels override selector labels
+    set:
+      podLabels:
+        app.kubernetes.io/name: other
+        team: anomaly
+    asserts:
+      - equal:
+          path: spec.template.metadata.labels["app.kubernetes.io/name"]
+          value: vmanomalymcp
+      - equal:
+          path: spec.template.metadata.labels.team
+          value: anomaly
+
+  - it: rejects an unsupported MCP mode
+    set:
+      mcp.mode: htp
+    asserts:
+      - failedTemplate:
+          errorMessage: "mcp.mode=\"htp\" is not supported. Use 'http' or 'sse'."
+
+  - it: accepts sse mode
+    set:
+      mcp.mode: sse
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MCP_SERVER_MODE
+            value: sse
+
+  - it: omits optional pod and container extras by default
+    asserts:
+      - notExists:
+          path: spec.template.spec.priorityClassName
+      - notExists:
+          path: spec.template.spec.initContainers
+      - notExists:
+          path: spec.template.spec.containers[0].envFrom
+      - notExists:
+          path: spec.template.spec.containers[0].startupProbe
+      - notExists:
+          path: spec.template.spec.containers[0].lifecycle
+      - lengthEqual:
+          path: spec.template.spec.containers
+          count: 1
+
+  - it: renders pod and container extras
+    set:
+      priorityClassName: high
+      initContainers:
+        - name: init
+          image: busybox
+      extraContainers:
+        - name: sidecar
+          image: sidecar:latest
+      envFrom:
+        - secretRef:
+            name: extra-env
+      lifecycle:
+        preStop:
+          exec:
+            command: ["sleep", "10"]
+      startupProbe:
+        httpGet:
+          path: /health/readiness
+          port: http
+        failureThreshold: 30
+    asserts:
+      - equal:
+          path: spec.template.spec.priorityClassName
+          value: high
+      - equal:
+          path: spec.template.spec.initContainers[0].name
+          value: init
+      - lengthEqual:
+          path: spec.template.spec.containers
+          count: 2
+      - equal:
+          path: spec.template.spec.containers[1].name
+          value: sidecar
+      - equal:
+          path: spec.template.spec.containers[0].envFrom[0].secretRef.name
+          value: extra-env
+      - equal:
+          path: spec.template.spec.containers[0].lifecycle.preStop.exec.command
+          value: ["sleep", "10"]
+      - equal:
+          path: spec.template.spec.containers[0].startupProbe.failureThreshold
+          value: 30
+
+  - it: honours terminationGracePeriodSeconds 0
+    set:
+      terminationGracePeriodSeconds: 0
+    asserts:
+      - equal:
+          path: spec.template.spec.terminationGracePeriodSeconds
+          value: 0
+
+  - it: omits terminationGracePeriodSeconds when unset
+    asserts:
+      - notExists:
+          path: spec.template.spec.terminationGracePeriodSeconds
+
+  - it: keeps an explicit empty topologySpreadConstraints labelSelector
+    set:
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector: {}
+    asserts:
+      - exists:
+          path: spec.template.spec.topologySpreadConstraints[0].labelSelector
+      - notExists:
+          path: spec.template.spec.topologySpreadConstraints[0].labelSelector.matchLabels
+
+  - it: sets the MCP client auth token from a secret when given a map
+    set:
+      mcp.authToken:
+        secretKeyRef:
+          name: mcp-vmanomaly-auth
+          key: token
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MCP_AUTH_TOKEN
+            valueFrom:
+              secretKeyRef:
+                name: mcp-vmanomaly-auth
+                key: token
+
+  - it: sets the MCP client auth token from a plain value
+    set:
+      mcp.authToken: some-mcp-token
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MCP_AUTH_TOKEN
+            value: some-mcp-token
+
+  - it: does not set MCP_AUTH_TOKEN by default
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MCP_AUTH_TOKEN
+          any: true
+
+  - it: joins vmanomaly headers and passthrough headers
+    set:
+      vmanomaly.headers:
+        - X-Scope=team-a
+        - X-Route=blue
+      mcp.passthroughHeaders:
+        - X-Tenant
+        - X-Access-Key
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: VMANOMALY_HEADERS
+            value: X-Scope=team-a,X-Route=blue
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MCP_PASSTHROUGH_HEADERS
+            value: X-Tenant,X-Access-Key
+
+  - it: rejects forwarding Authorization when the MCP auth token is set
+    set:
+      mcp.authToken: some-mcp-token
+      mcp.passthroughHeaders:
+        - authorization
+    asserts:
+      - failedTemplate:
+          errorMessage: "mcp.passthroughHeaders cannot include Authorization when mcp.authToken is set: the incoming Authorization header carries the MCP token"
+
+  - it: rejects forwarding Authorization with surrounding spaces when the MCP auth token is set
+    set:
+      mcp.authToken: some-mcp-token
+      mcp.passthroughHeaders:
+        - " Authorization "
+    asserts:
+      - failedTemplate:
+          errorMessage: "mcp.passthroughHeaders cannot include Authorization when mcp.authToken is set: the incoming Authorization header carries the MCP token"
+
+  - it: allows forwarding Authorization when the MCP auth token is not set
+    set:
+      mcp.passthroughHeaders:
+        - Authorization
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MCP_PASSTHROUGH_HEADERS
+            value: Authorization
