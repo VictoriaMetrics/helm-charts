@@ -25524,6 +25524,61 @@ entries:
   - annotations:
       artifacthub.io/category: monitoring-logging
       artifacthub.io/changes: |
+        - create the ServiceAccount configured with `serviceAccount.*` values and run pods with it. Previously these values were ignored.
+        - upgraded [`vmanomaly`](https://docs.victoriametrics.com/anomaly-detection/) to [1.34.0](https://docs.victoriametrics.com/anomaly-detection/changelog/#v1340). It no longer starts with configs that use the removed `holtwinters`, `isolation_forest_univariate` or `isolation_forest_multivariate` models; migrate them before upgrading, see the [changelog](https://docs.victoriametrics.com/anomaly-detection/changelog/#v1340).
+        - exposed the existing `useLegacyNaming` option in `values.yaml` with its current default (`true`) and documented it. Previously it could be set, but wasn't listed in values. When set to `false`, resource names and labels follow the VictoriaMetrics operator convention (e.g. `<type>-<release>` names).
+        - bump common chart version 0.4.5 -> 0.4.7
+      artifacthub.io/license: Apache-2.0
+      artifacthub.io/links: |
+        - name: Sources
+          url: https://github.com/VictoriaMetrics/helm-charts/tree/master/charts/victoria-metrics-anomaly
+        - name: Charts repo
+          url: https://victoriametrics.github.io/helm-charts/
+        - name: Docs
+          url: https://docs.victoriametrics.com/vmanomaly/
+        - name: Changelog
+          url: https://docs.victoriametrics.com/helm/victoria-metrics-anomaly/changelog/
+        - name: App Changelog
+          url: https://docs.victoriametrics.com/anomaly-detection/changelog/
+      artifacthub.io/readme: |
+        # VictoriaMetrics Anomaly Helm chart
+
+        Chart documentation is [here](https://docs.victoriametrics.com/helm/victoria-metrics-anomaly/).
+        Changelog is [here](https://docs.victoriametrics.com/helm/victoria-metrics-anomaly/changelog/).
+    apiVersion: v2
+    appVersion: v1.34.0
+    created: "2026-12-10T18:36:42.337288105Z"
+    dependencies:
+    - name: victoria-metrics-common
+      repository: oci://ghcr.io/victoriametrics/helm-charts
+      version: 0.4.*
+    description: VictoriaMetrics Anomaly Detection - a service that continuously scans
+      Victoria Metrics time series and detects unexpected changes within data patterns
+      in real-time.
+    digest: a945a81badb47d5da59b3b69996ab36e9ac6e785d58a3de2e511b5c02c92e3ba
+    home: https://github.com/VictoriaMetrics/helm-charts
+    icon: https://avatars.githubusercontent.com/u/43720803?s=200&v=4
+    keywords:
+    - victoriametrics
+    - vmanomaly
+    - anomalydetection
+    - anomalies
+    - monitoring
+    - kubernetes
+    - observability
+    - metrics
+    - timeseries
+    kubeVersion: '>=1.25.0-0'
+    name: victoria-metrics-anomaly
+    sources:
+    - https://github.com/VictoriaMetrics/helm-charts
+    type: application
+    urls:
+    - https://github.com/VictoriaMetrics/helm-charts/releases/download/victoria-metrics-anomaly-1.12.22/victoria-metrics-anomaly-1.12.22.tgz
+    version: 1.12.22
+  - annotations:
+      artifacthub.io/category: monitoring-logging
+      artifacthub.io/changes: |
         - render `extraContainers` and `extraHostPathMounts` in the vmanomaly pod. Both were documented in `values.yaml` but never used by the templates.
         - upgraded [`vmanomaly`](https://docs.victoriametrics.com/anomaly-detection/) to [1.32.0](https://docs.victoriametrics.com/anomaly-detection/changelog/#v1320)
       artifacthub.io/license: Apache-2.0
@@ -92017,4 +92072,4 @@ entries:
     urls:
     - https://github.com/VictoriaMetrics/helm-charts/releases/download/victoria-traces-single-0.0.1/victoria-traces-single-0.0.1.tgz
     version: 0.0.1
-generated: "2026-12-08T10:21:45.309196177Z"
+generated: "2026-12-10T18:36:42.339992122Z"
