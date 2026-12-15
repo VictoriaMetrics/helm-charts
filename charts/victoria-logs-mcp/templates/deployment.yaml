@@ -70,8 +70,16 @@ spec:
               value: "0.0.0.0:{{  .Values.service.port }}"
             - name: MCP_SERVER_MODE
               value: "{{ .Values.mcp.mode }}"
+            {{- with .Values.vl.cloudAPIKey }}
+            - name: VMC_API_KEY
+              {{- if kindIs "map" . }}
+              valueFrom: {{ toYaml . | nindent 16 }}
+              {{- else }}
+              value: "{{ . }}"
+              {{- end }}
+            {{- else }}
             - name: VL_INSTANCE_ENTRYPOINT
-              value: "{{ required ".Values.vl.entrypoint should be set" .Values.vl.entrypoint }}"
+              value: "{{ required "either .Values.vl.cloudAPIKey or .Values.vl.entrypoint should be set" .Values.vl.entrypoint }}"
             {{- with .Values.vl.bearerToken }}
             - name: VL_INSTANCE_BEARER_TOKEN
               {{- if kindIs "map" . }}
@@ -79,6 +87,7 @@ spec:
               {{- else }}
               value: "{{ . }}"
               {{- end }}
+            {{- end }}
             {{- end }}
             {{- with .Values.vl.headers }}
             - name: VL_INSTANCE_HEADERS

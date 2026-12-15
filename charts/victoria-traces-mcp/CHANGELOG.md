@@ -1,6 +1,8 @@
 ## Next release
 
 - bump common chart version 0.4.3 -> 0.4.7
+- bump version of VictoriaTraces MCP to [v1.6.0](https://github.com/victoriametrics/mcp-victoriatraces/releases/tag/v1.6.0). The image is now pulled from `ghcr.io/victoriametrics/mcp-victoriatraces`, since newer releases are no longer published to `ghcr.io/victoriametrics-community/mcp-victoriatraces`.
+- added `vt.cloudAPIKey` to work with VictoriaMetrics Cloud deployments. It can be a string or a `valueFrom` map to source the key from a `Secret`. `vt.entrypoint` is not required when it's set.
 
 ## v0.2.0
 

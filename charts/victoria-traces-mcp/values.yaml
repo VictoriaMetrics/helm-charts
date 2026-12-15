@@ -10,7 +10,7 @@ strategy: {}
 
 image:
   registry: ghcr.io
-  repository: victoriametrics-community/mcp-victoriatraces
+  repository: victoriametrics/mcp-victoriatraces
   pullPolicy: IfNotPresent
   # Overrides the image tag whose default is the chart appVersion.
   tag: ""
@@ -72,6 +72,14 @@ mcp:
 vt:
   # URL to VictoriaTraces instance
   entrypoint: ""
+  # API key from VictoriaMetrics Cloud Console if you work with VictoriaMetrics Cloud. `entrypoint` and `bearerToken` are ignored when it's set.
+  # Set it to `dynamic` to take the key from the header of every incoming MCP request.
+  # Can also be a map, in which case it's used as a `valueFrom` reference, e.g.
+  # cloudAPIKey:
+  #   secretKeyRef:
+  #     name: vmc-api-key
+  #     key: key
+  cloudAPIKey: ""
   # Authentication token for VictoriaTraces API
   bearerToken: ""
   # Custom HTTP headers to send with requests to instances of VictoriaTraces

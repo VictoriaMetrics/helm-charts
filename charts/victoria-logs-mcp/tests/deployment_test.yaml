@@ -194,3 +194,48 @@ tests:
       - equal:
           path: spec.template.spec.serviceAccountName
           value: RELEASE-NAME-victoria-logs-mcp
+
+  - it: sources cloudAPIKey from a secret when given a map
+    set:
+      vl.bearerToken: token
+      vl.cloudAPIKey:
+        secretKeyRef:
+          name: vmc-api-key
+          key: key
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: VMC_API_KEY
+            valueFrom:
+              secretKeyRef:
+                name: vmc-api-key
+                key: key
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: VL_INSTANCE_ENTRYPOINT
+          any: true
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: VL_INSTANCE_BEARER_TOKEN
+          any: true
+
+  - it: keeps a plain cloudAPIKey string inline without requiring an entrypoint
+    set:
+      vl.entrypoint: ""
+      vl.cloudAPIKey: dynamic
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: VMC_API_KEY
+            value: dynamic
+
+  - it: requires either cloudAPIKey or entrypoint
+    set:
+      vl.entrypoint: ""
+    asserts:
+      - failedTemplate:
+          errorMessage: either .Values.vl.cloudAPIKey or .Values.vl.entrypoint should be set

@@ -193,3 +193,48 @@ tests:
           path: spec.template.spec.topologySpreadConstraints[0].labelSelector
       - notExists:
           path: spec.template.spec.topologySpreadConstraints[0].labelSelector.matchLabels
+
+  - it: sources cloudAPIKey from a secret when given a map
+    set:
+      vt.bearerToken: token
+      vt.cloudAPIKey:
+        secretKeyRef:
+          name: vmc-api-key
+          key: key
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: VMC_API_KEY
+            valueFrom:
+              secretKeyRef:
+                name: vmc-api-key
+                key: key
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: VT_INSTANCE_ENTRYPOINT
+          any: true
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: VT_INSTANCE_BEARER_TOKEN
+          any: true
+
+  - it: keeps a plain cloudAPIKey string inline without requiring an entrypoint
+    set:
+      vt.entrypoint: ""
+      vt.cloudAPIKey: dynamic
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: VMC_API_KEY
+            value: dynamic
+
+  - it: requires either cloudAPIKey or entrypoint
+    set:
+      vt.entrypoint: ""
+    asserts:
+      - failedTemplate:
+          errorMessage: either .Values.vt.cloudAPIKey or .Values.vt.entrypoint should be set
