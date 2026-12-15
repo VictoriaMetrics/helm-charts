@@ -1,6 +1,8 @@
 ## Next release
 
 - bump common chart version 0.4.2 -> 0.4.7
+- bump version of VictoriaLogs MCP to [v1.11.0](https://github.com/victoriametrics/mcp-victorialogs/releases/tag/v1.11.0)
+- added `vl.cloudAPIKey` to work with VictoriaMetrics Cloud deployments. It can be a string or a `valueFrom` map to source the key from a `Secret`. `vl.entrypoint` is not required when it's set.
 
 ## v0.2.0
 
