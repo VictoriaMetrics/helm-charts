@@ -6008,6 +6008,50 @@ entries:
   - annotations:
       artifacthub.io/category: monitoring-logging
       artifacthub.io/changes: |
+        - bump common chart version 0.4.2 -> 0.4.7
+        - bump version of VictoriaLogs MCP to [v1.11.0](https://github.com/victoriametrics/mcp-victorialogs/releases/tag/v1.11.0)
+        - added `vl.cloudAPIKey` to work with VictoriaMetrics Cloud deployments. It can be a string or a `valueFrom` map to source the key from a `Secret`. `vl.entrypoint` is not required when it's set.
+      artifacthub.io/license: Apache-2.0
+      artifacthub.io/links: |
+        - name: Sources
+          url: https://github.com/VictoriaMetrics/helm-charts/tree/master/charts/victoria-logs-mcp
+        - name: Charts repo
+          url: https://victoriametrics.github.io/helm-charts/
+        - name: Changelog
+          url: https://docs.victoriametrics.com/helm/victoria-logs-mcp/changelog/
+      artifacthub.io/readme: |
+        # VictoriaLogs MCP Helm chart
+
+        Chart documentation is available [here](https://docs.victoriametrics.com/helm/victoria-logs-mcp/).
+        Changelog is [here](https://docs.victoriametrics.com/helm/victoria-logs-mcp/changelog/).
+    apiVersion: v2
+    appVersion: v1.11.0
+    created: "2026-12-15T15:10:25.246674649Z"
+    dependencies:
+    - name: victoria-metrics-common
+      repository: oci://ghcr.io/victoriametrics/helm-charts
+      version: 0.4.*
+    description: A Helm chart for VictoriaLogs MCP server
+    digest: ef7e6df4ca4cec4ce036e67bda103cc003622bcb7b26ef773214cdfe8f801fd2
+    home: https://github.com/VictoriaMetrics/helm-charts
+    icon: https://avatars.githubusercontent.com/u/43720803?s=200&v=4
+    keywords:
+    - victorialogs
+    - logs
+    - kubernetes
+    - observability
+    - mcp
+    kubeVersion: '>=1.25.0-0'
+    name: victoria-logs-mcp
+    sources:
+    - https://github.com/VictoriaMetrics/helm-charts
+    type: application
+    urls:
+    - https://github.com/VictoriaMetrics/helm-charts/releases/download/victoria-logs-mcp-0.3.0/victoria-logs-mcp-0.3.0.tgz
+    version: 0.3.0
+  - annotations:
+      artifacthub.io/category: monitoring-logging
+      artifacthub.io/changes: |
         - '**Update node 1**: due to change in label name pods will be restarted.'
         - added `app.kubernetes.io/component` with value from custom `app` label. See [#2785](https://github.com/VictoriaMetrics/helm-charts/issues/2785).
         - add `nodePort` support for `Service` resources
@@ -91252,6 +91296,51 @@ entries:
   - annotations:
       artifacthub.io/category: monitoring-logging
       artifacthub.io/changes: |
+        - bump common chart version 0.4.3 -> 0.4.7
+        - bump version of VictoriaTraces MCP to [v1.6.0](https://github.com/victoriametrics/mcp-victoriatraces/releases/tag/v1.6.0). The image is now pulled from `ghcr.io/victoriametrics/mcp-victoriatraces`, since newer releases are no longer published to `ghcr.io/victoriametrics-community/mcp-victoriatraces`.
+        - added `vt.cloudAPIKey` to work with VictoriaMetrics Cloud deployments. It can be a string or a `valueFrom` map to source the key from a `Secret`. `vt.entrypoint` is not required when it's set.
+      artifacthub.io/license: Apache-2.0
+      artifacthub.io/links: |
+        - name: Sources
+          url: https://github.com/VictoriaMetrics/helm-charts/tree/master/charts/victoria-traces-mcp
+        - name: Charts repo
+          url: https://victoriametrics.github.io/helm-charts/
+        - name: Changelog
+          url: https://docs.victoriametrics.com/helm/victoria-traces-mcp/changelog/
+      artifacthub.io/readme: |
+        # VictoriaTraces MCP Helm chart
+
+        Chart documentation is available [here](https://docs.victoriametrics.com/helm/victoria-traces-mcp/).
+        Changelog is [here](https://docs.victoriametrics.com/helm/victoria-traces-mcp/changelog/).
+    apiVersion: v2
+    appVersion: v1.6.0
+    created: "2026-12-15T15:10:25.483096275Z"
+    dependencies:
+    - name: victoria-metrics-common
+      repository: oci://ghcr.io/victoriametrics/helm-charts
+      version: 0.4.*
+    description: A Helm chart for VictoriaTraces MCP server
+    digest: c37c085f59512350026f35032027cdd1a574326d58ff2a91c4958e3c4128d429
+    home: https://github.com/VictoriaMetrics/helm-charts
+    icon: https://avatars.githubusercontent.com/u/43720803?s=200&v=4
+    keywords:
+    - victoriatraces
+    - traces
+    - tracing
+    - kubernetes
+    - observability
+    - mcp
+    kubeVersion: '>=1.25.0-0'
+    name: victoria-traces-mcp
+    sources:
+    - https://github.com/VictoriaMetrics/helm-charts
+    type: application
+    urls:
+    - https://github.com/VictoriaMetrics/helm-charts/releases/download/victoria-traces-mcp-0.3.0/victoria-traces-mcp-0.3.0.tgz
+    version: 0.3.0
+  - annotations:
+      artifacthub.io/category: monitoring-logging
+      artifacthub.io/changes: |
         - '**Update note**: resource labels were aligned with the VictoriaMetrics operator convention: `app.kubernetes.io/name: vtmcp`, `app.kubernetes.io/instance: <release>` and `app.kubernetes.io/component: monitoring`. The Deployment selector is immutable, so delete the Deployment before upgrading: `kubectl delete deployment vtmcp-<release> -n <namespace>` (use the actual Deployment name if `fullnameOverride` is set).'
         - updated common dependency 0.4.3
       artifacthub.io/license: Apache-2.0
@@ -92395,4 +92484,4 @@ entries:
     urls:
     - https://github.com/VictoriaMetrics/helm-charts/releases/download/victoria-traces-single-0.0.1/victoria-traces-single-0.0.1.tgz
     version: 0.0.1
-generated: "2026-12-11T05:37:49.831647121Z"
+generated: "2026-12-15T15:10:25.486280296Z"
