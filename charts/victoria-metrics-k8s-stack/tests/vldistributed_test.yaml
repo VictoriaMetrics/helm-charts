@@ -193,10 +193,6 @@ tests:
                 image:
                   variant: scratch
                   repository: custom/vlagent
-            vlsingle:
-              spec:
-                image:
-                  variant: scratch
     asserts:
       - equal:
           path: spec.zoneCommon.vlcluster.spec.vlselect.image
@@ -207,7 +203,132 @@ tests:
           value:
             repository: custom/vlagent
             tag: v1.0.0-scratch
+
+  - it: renders image.variant into the vlsingle tag
+    set:
+      global:
+        versions:
+          logs: v1.0.0
+      vldistributed:
+        enabled: true
+        spec:
+          backendType: VLSingle
+          zoneCommon:
+            vlcluster: null
+            vlsingle:
+              spec:
+                image:
+                  variant: scratch
+    asserts:
       - equal:
           path: spec.zoneCommon.vlsingle.spec.image
           value:
             tag: v1.0.0-scratch
+
+  - it: renders vlsingle backend without vlcluster when backendType=VLSingle
+    set:
+      vldistributed:
+        enabled: true
+        spec:
+          backendType: VLSingle
+          zoneCommon:
+            vlcluster: null
+            vlsingle:
+              spec:
+                extraArgs:
+                  search.maxQueryDuration: 30s
+      vmalert:
+        enabled: true
+    asserts:
+      - notExists:
+          path: spec.zoneCommon.vlcluster
+      - equal:
+          path: spec.zoneCommon.vlsingle.spec.extraArgs["search.maxQueryDuration"]
+          value: 30s
+      - matchRegex:
+          path: spec.zoneCommon.vlsingle.spec.extraArgs["vmalert.proxyURL"]
+          pattern: ^http://vmalert-
+
+  - it: keeps a user-defined vmalert.proxyURL for the vlsingle backend
+    set:
+      vldistributed:
+        enabled: true
+        spec:
+          backendType: VLSingle
+          zoneCommon:
+            vlcluster: null
+            vlsingle:
+              spec:
+                extraArgs:
+                  vmalert.proxyURL: http://custom:8080
+      vmalert:
+        enabled: true
+    asserts:
+      - equal:
+          path: spec.zoneCommon.vlsingle.spec.extraArgs["vmalert.proxyURL"]
+          value: http://custom:8080
+
+  - it: fails when backendType=VLSingle keeps a vlcluster section
+    set:
+      vldistributed:
+        enabled: true
+        spec:
+          backendType: VLSingle
+    asserts:
+      - failedTemplate:
+          errorMessage: vldistributed.spec.backendType=VLSingle is incompatible with vldistributed.spec.zoneCommon.vlcluster, set vldistributed.spec.zoneCommon.vlcluster to null
+
+  - it: fails when vlsingle is set without backendType=VLSingle
+    set:
+      vldistributed:
+        enabled: true
+        spec:
+          zoneCommon:
+            vlsingle:
+              spec:
+                retentionPeriod: 1d
+    asserts:
+      - failedTemplate:
+          errorMessage: vldistributed.spec.zoneCommon.vlsingle requires vldistributed.spec.backendType=VLSingle
+
+  - it: keeps the vlcluster select args for backendType=VLCluster
+    set:
+      vldistributed:
+        enabled: true
+        spec:
+          backendType: VLCluster
+      vmalert:
+        enabled: true
+    asserts:
+      - notExists:
+          path: spec.zoneCommon.vlsingle
+      - matchRegex:
+          path: spec.zoneCommon.vlcluster.spec.vlselect.extraArgs["vmalert.proxyURL"]
+          pattern: ^http://vmalert-
+
+  - it: fails on an empty vlsingle section for the cluster backend
+    set:
+      vldistributed:
+        enabled: true
+        spec:
+          zoneCommon:
+            vlsingle: {}
+    asserts:
+      - failedTemplate:
+          errorMessage: vldistributed.spec.zoneCommon.vlsingle requires vldistributed.spec.backendType=VLSingle
+
+  - it: fails on an empty vlcluster section for the vlsingle backend
+    set:
+      vldistributed:
+        enabled: true
+        spec:
+          backendType: VLSingle
+          zoneCommon:
+            vlcluster:
+              spec: null
+            vlsingle:
+              spec:
+                retentionPeriod: 1d
+    asserts:
+      - failedTemplate:
+          errorMessage: vldistributed.spec.backendType=VLSingle is incompatible with vldistributed.spec.zoneCommon.vlcluster, set vldistributed.spec.zoneCommon.vlcluster to null

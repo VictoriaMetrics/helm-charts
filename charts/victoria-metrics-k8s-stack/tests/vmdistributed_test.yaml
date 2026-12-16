@@ -177,10 +177,6 @@ tests:
                 vmselect:
                   image:
                     variant: cluster
-            vmsingle:
-              spec:
-                image:
-                  variant: scratch
     asserts:
       - equal:
           path: spec.zoneCommon.vmagent.spec.image
@@ -191,7 +187,145 @@ tests:
           path: spec.zoneCommon.vmcluster.spec.vmselect.image
           value:
             tag: 0.1.0-cluster
+
+  - it: renders image.variant into the vmsingle tag
+    set:
+      vmsingle:
+        enabled: false
+      vmdistributed:
+        enabled: true
+        spec:
+          backendType: VMSingle
+          zoneCommon:
+            vmcluster: null
+            vmsingle:
+              spec:
+                image:
+                  variant: scratch
+    asserts:
       - equal:
           path: spec.zoneCommon.vmsingle.spec.image
           value:
             tag: 0.1.0-scratch
+
+  - it: renders vmsingle backend without vmcluster when backendType=VMSingle
+    set:
+      vmsingle:
+        enabled: false
+      vmdistributed:
+        enabled: true
+        spec:
+          backendType: VMSingle
+          zoneCommon:
+            vmcluster: null
+            vmsingle:
+              spec:
+                extraArgs:
+                  search.maxQueryDuration: 30s
+      vmalert:
+        enabled: true
+    asserts:
+      - notExists:
+          path: spec.zoneCommon.vmcluster
+      - equal:
+          path: spec.zoneCommon.vmsingle.spec.extraArgs["search.maxQueryDuration"]
+          value: 30s
+      - matchRegex:
+          path: spec.zoneCommon.vmsingle.spec.extraArgs["vmalert.proxyURL"]
+          pattern: ^http://vmalert-
+
+  - it: keeps a user-defined vmalert.proxyURL for the vmsingle backend
+    set:
+      vmsingle:
+        enabled: false
+      vmdistributed:
+        enabled: true
+        spec:
+          backendType: VMSingle
+          zoneCommon:
+            vmcluster: null
+            vmsingle:
+              spec:
+                extraArgs:
+                  vmalert.proxyURL: http://custom:8080
+      vmalert:
+        enabled: true
+    asserts:
+      - equal:
+          path: spec.zoneCommon.vmsingle.spec.extraArgs["vmalert.proxyURL"]
+          value: http://custom:8080
+
+  - it: fails when backendType=VMSingle keeps a vmcluster section
+    set:
+      vmsingle:
+        enabled: false
+      vmdistributed:
+        enabled: true
+        spec:
+          backendType: VMSingle
+    asserts:
+      - failedTemplate:
+          errorMessage: vmdistributed.spec.backendType=VMSingle is incompatible with vmdistributed.spec.zoneCommon.vmcluster, set vmdistributed.spec.zoneCommon.vmcluster to null
+
+  - it: fails when vmsingle is set without backendType=VMSingle
+    set:
+      vmsingle:
+        enabled: false
+      vmdistributed:
+        enabled: true
+        spec:
+          zoneCommon:
+            vmsingle:
+              spec:
+                retentionPeriod: 1d
+    asserts:
+      - failedTemplate:
+          errorMessage: vmdistributed.spec.zoneCommon.vmsingle requires vmdistributed.spec.backendType=VMSingle
+
+  - it: keeps the vmcluster select args for backendType=VMCluster
+    set:
+      vmsingle:
+        enabled: false
+      vmdistributed:
+        enabled: true
+        spec:
+          backendType: VMCluster
+      vmalert:
+        enabled: true
+    asserts:
+      - notExists:
+          path: spec.zoneCommon.vmsingle
+      - matchRegex:
+          path: spec.zoneCommon.vmcluster.spec.vmselect.extraArgs["vmalert.proxyURL"]
+          pattern: ^http://vmalert-
+
+  - it: fails on an empty vmsingle section for the cluster backend
+    set:
+      vmsingle:
+        enabled: false
+      vmdistributed:
+        enabled: true
+        spec:
+          zoneCommon:
+            vmsingle: {}
+    asserts:
+      - failedTemplate:
+          errorMessage: vmdistributed.spec.zoneCommon.vmsingle requires vmdistributed.spec.backendType=VMSingle
+
+  - it: fails on an empty vmcluster section for the vmsingle backend
+    set:
+      vmsingle:
+        enabled: false
+      vmdistributed:
+        enabled: true
+        spec:
+          backendType: VMSingle
+          zoneCommon:
+            vmcluster:
+              spec: null
+            vmsingle:
+              spec:
+                retentionPeriod: 1d
+    asserts:
+      - failedTemplate:
+          errorMessage: vmdistributed.spec.backendType=VMSingle is incompatible with vmdistributed.spec.zoneCommon.vmcluster, set vmdistributed.spec.zoneCommon.vmcluster to null
