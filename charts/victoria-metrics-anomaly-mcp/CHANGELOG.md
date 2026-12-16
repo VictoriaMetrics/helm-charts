@@ -1,6 +1,6 @@
 ## Next release
 
-- TODO
+- upgraded [`mcp-vmanomaly`](https://github.com/VictoriaMetrics/mcp-vmanomaly) to [v0.7.3](https://github.com/VictoriaMetrics/mcp-vmanomaly/releases/tag/v0.7.3): built with Go 1.27.5 for standard-library security fixes, with embedded documentation for vmanomaly v1.34.1.
 
 ## v0.1.0
 
