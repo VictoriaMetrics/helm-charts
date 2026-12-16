@@ -450,17 +450,28 @@ vm.version.label strips an `@sha256:...` digest from an image tag, so it's safe 
   {{- $Chart := (.helm).Chart | default .Chart }}
   {{- $selectSpec := include "vm.stack.select.spec" . | fromYaml -}}
   {{- $distributedSpec := deepCopy (($Values.vmdistributed).spec | default dict) -}}
-  {{- $clusterSpec := deepCopy ((($distributedSpec.zoneCommon).vmcluster).spec | default dict) -}}
-  {{- $clusterSpec = mergeOverwrite (dict "clusterVersion" (printf "%s-cluster" (include "vm.image.tag" .))) $clusterSpec -}}
   {{- with (include "vm.license.global" .) -}}
     {{- $_ := set $distributedSpec "license" (fromYaml .) -}}
   {{- end -}}
-  {{- $_ := include "vm.stack.cluster.images" (dict "helm" .helm "spec" $clusterSpec "components" (list "vmselect" "vminsert" "vmstorage")) }}
-  {{- $clusterSpec = mergeOverwrite (dict "vmselect" $selectSpec) $clusterSpec }}
   {{- $zoneCommon := $distributedSpec.zoneCommon | default dict }}
   {{- $_ := set $distributedSpec "zoneCommon" $zoneCommon }}
-  {{- $_ := set $zoneCommon "vmcluster" ($zoneCommon.vmcluster | default dict) }}
-  {{- $_ := set $zoneCommon.vmcluster "spec" $clusterSpec }}
+  {{- if eq ($distributedSpec.backendType | default "") "VMSingle" }}
+    {{- if hasKey $zoneCommon "vmcluster" }}
+      {{- fail "vmdistributed.spec.backendType=VMSingle is incompatible with vmdistributed.spec.zoneCommon.vmcluster, set vmdistributed.spec.zoneCommon.vmcluster to null" }}
+    {{- end }}
+    {{- $_ := set $zoneCommon "vmsingle" ($zoneCommon.vmsingle | default dict) }}
+    {{- $_ := set $zoneCommon.vmsingle "spec" (mergeOverwrite $selectSpec ($zoneCommon.vmsingle.spec | default dict)) }}
+  {{- else }}
+    {{- if hasKey $zoneCommon "vmsingle" }}
+      {{- fail "vmdistributed.spec.zoneCommon.vmsingle requires vmdistributed.spec.backendType=VMSingle" }}
+    {{- end }}
+    {{- $clusterSpec := deepCopy (($zoneCommon.vmcluster).spec | default dict) -}}
+    {{- $clusterSpec = mergeOverwrite (dict "clusterVersion" (printf "%s-cluster" (include "vm.image.tag" .))) $clusterSpec -}}
+    {{- $_ := include "vm.stack.cluster.images" (dict "helm" .helm "spec" $clusterSpec "components" (list "vmselect" "vminsert" "vmstorage")) }}
+    {{- $clusterSpec = mergeOverwrite (dict "vmselect" $selectSpec) $clusterSpec }}
+    {{- $_ := set $zoneCommon "vmcluster" ($zoneCommon.vmcluster | default dict) }}
+    {{- $_ := set $zoneCommon.vmcluster "spec" $clusterSpec }}
+  {{- end }}
   {{- $_ := set $zoneCommon "vmagent" ($zoneCommon.vmagent | default dict) }}
   {{- $agentSpec := $zoneCommon.vmagent.spec | default dict }}
   {{- $_ := set $zoneCommon.vmagent "spec" $agentSpec }}
@@ -578,16 +589,27 @@ vm.version.label strips an `@sha256:...` digest from an image tag, so it's safe 
   {{- $Values := (.helm).Values | default .Values }}
   {{- $selectSpec := include "vm.stack.select.spec" . | fromYaml -}}
   {{- $distributedSpec := deepCopy (($Values.vldistributed).spec | default dict) -}}
-  {{- $clusterSpec := deepCopy ((($distributedSpec.zoneCommon).vlcluster).spec | default dict) -}}
   {{- with (include "vm.license.global" .) -}}
     {{- $_ := set $distributedSpec "license" (fromYaml .) -}}
   {{- end -}}
-  {{- $_ := include "vm.stack.cluster.images" (dict "helm" .helm "spec" $clusterSpec "components" (list "vlselect" "vlinsert" "vlstorage") "key" "logs") }}
-  {{- $clusterSpec = mergeOverwrite (dict "vlselect" $selectSpec) $clusterSpec }}
   {{- $zoneCommon := $distributedSpec.zoneCommon | default dict }}
   {{- $_ := set $distributedSpec "zoneCommon" $zoneCommon }}
-  {{- $_ := set $zoneCommon "vlcluster" ($zoneCommon.vlcluster | default dict) }}
-  {{- $_ := set $zoneCommon.vlcluster "spec" $clusterSpec }}
+  {{- if eq ($distributedSpec.backendType | default "") "VLSingle" }}
+    {{- if hasKey $zoneCommon "vlcluster" }}
+      {{- fail "vldistributed.spec.backendType=VLSingle is incompatible with vldistributed.spec.zoneCommon.vlcluster, set vldistributed.spec.zoneCommon.vlcluster to null" }}
+    {{- end }}
+    {{- $_ := set $zoneCommon "vlsingle" ($zoneCommon.vlsingle | default dict) }}
+    {{- $_ := set $zoneCommon.vlsingle "spec" (mergeOverwrite $selectSpec ($zoneCommon.vlsingle.spec | default dict)) }}
+  {{- else }}
+    {{- if hasKey $zoneCommon "vlsingle" }}
+      {{- fail "vldistributed.spec.zoneCommon.vlsingle requires vldistributed.spec.backendType=VLSingle" }}
+    {{- end }}
+    {{- $clusterSpec := deepCopy (($zoneCommon.vlcluster).spec | default dict) -}}
+    {{- $_ := include "vm.stack.cluster.images" (dict "helm" .helm "spec" $clusterSpec "components" (list "vlselect" "vlinsert" "vlstorage") "key" "logs") }}
+    {{- $clusterSpec = mergeOverwrite (dict "vlselect" $selectSpec) $clusterSpec }}
+    {{- $_ := set $zoneCommon "vlcluster" ($zoneCommon.vlcluster | default dict) }}
+    {{- $_ := set $zoneCommon.vlcluster "spec" $clusterSpec }}
+  {{- end }}
   {{- $_ := include "vm.stack.variant.images" (dict "helm" .helm "specs" (list ($zoneCommon.vlagent).spec ($zoneCommon.vlsingle).spec) "key" "logs") }}
   {{- tpl (toYaml $distributedSpec) . -}}
 {{- end -}}
