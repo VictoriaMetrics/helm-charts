@@ -1,6 +1,6 @@
 ## Next release
 
-- TODO
+- upgraded [`vmanomaly`](https://docs.victoriametrics.com/anomaly-detection/) to [1.34.1](https://docs.victoriametrics.com/anomaly-detection/changelog/#v1341). The state saved by v1.34.0 stays compatible, so no refit is needed.
 
 ## v1.12.22
 
