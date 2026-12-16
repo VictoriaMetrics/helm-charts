@@ -1,0 +1,67 @@
+1. Get the application URL by running these commands:
+{{- $ctx := dict "helm" . "kindOverride" "vmanomalymcp" }}
+{{- $ns := include "vm.namespace" $ctx }}
+{{- $fullname := include "vm.plain.fullname" $ctx }}
+{{- $endpoint := ternary "/sse" "/mcp" (eq .Values.mcp.mode "sse") }}
+{{- $rewrite := printf "The server serves MCP at %s, so paths other than / need a rewrite to it." $endpoint }}
+{{- if .Values.route.enabled }}
+{{- $parent := first .Values.route.parentRefs | default dict }}
+{{- $gwNs := $parent.namespace | default $ns }}
+{{- $listener := $parent.sectionName | default "http" }}
+{{- if .Values.route.hostnames }}
+    export APP_HOSTNAME={{ .Values.route.hostnames | first }}
+{{- else if $parent.name }}
+    export APP_HOSTNAME=$(kubectl get --namespace {{ $gwNs }} gateway/{{ $parent.name }} -o jsonpath="{.spec.listeners[?(@.name=='{{ $listener }}')].hostname}")
+{{- else }}
+    export APP_HOSTNAME="<hostname of your Gateway listener>"
+{{- end }}
+{{- $match := dict }}
+{{- with .Values.route.rules }}{{ with (first .).matches }}{{ $match = first . }}{{ end }}{{ end }}
+{{- with dig "path" "value" "" $match }}
+{{- $type := dig "path" "type" "PathPrefix" $match }}
+{{- $direct := or (and (eq . "/") (eq $type "PathPrefix")) (and (eq . $endpoint) (eq $.Values.mcp.mode "http")) }}
+{{- with $parent.name }}
+    export APP_SCHEME=$(kubectl get --namespace {{ $gwNs }} gateway/{{ . }} -o jsonpath="{.spec.listeners[?(@.name=='{{ $listener }}')].protocol}" | tr '[:upper:]' '[:lower:]')
+{{- end }}
+    echo "Visit ${APP_SCHEME:-http}://$APP_HOSTNAME{{ ternary $endpoint . $direct }} to use your application"
+{{- if not $direct }}
+
+    NOTE: {{ $rewrite }}
+{{- end }}
+
+    NOTE: Your HTTPRoute depends on the listener configuration of your gateway and your HTTPRoute rules.
+    The rules can be set for path, method, header and query parameters.
+{{- with $parent.name }}
+    You can check the gateway configuration with 'kubectl get --namespace {{ $gwNs }} gateway/{{ . }} -o yaml'
+{{- end }}
+{{- end }}
+{{- else if .Values.ingress.enabled }}
+{{- $tlsHosts := list }}
+{{- range .Values.ingress.tls }}{{ $tlsHosts = concat $tlsHosts (.hosts | default list) }}{{ end }}
+{{- $rewritten := false }}
+{{- range $host := .Values.ingress.hosts }}
+  {{- range .paths }}
+  {{- $direct := or (and (eq .path "/") (ne (.pathType | default "") "Exact")) (and (eq .path $endpoint) (eq $.Values.mcp.mode "http")) }}
+  {{- if not $direct }}{{ $rewritten = true }}{{ end }}
+  http{{ if has $host.host $tlsHosts }}s{{ end }}://{{ $host.host }}{{ ternary $endpoint .path $direct }}
+  {{- end }}
+{{- end }}
+{{- if $rewritten }}
+
+  NOTE: {{ $rewrite }}
+{{- end }}
+{{- else if contains "NodePort" .Values.service.type }}
+  export NODE_PORT=$(kubectl get --namespace {{ $ns }} -o jsonpath="{.spec.ports[0].nodePort}" services {{ $fullname }})
+  export NODE_IP=$(kubectl get nodes --namespace {{ $ns }} -o jsonpath="{.items[0].status.addresses[0].address}")
+  echo http://$NODE_IP:$NODE_PORT{{ $endpoint }}
+{{- else if contains "LoadBalancer" .Values.service.type }}
+     NOTE: It may take a few minutes for the LoadBalancer IP to be available.
+           You can watch its status by running 'kubectl get --namespace {{ $ns }} svc -w {{ $fullname }}'
+  export SERVICE_IP=$(kubectl get svc --namespace {{ $ns }} {{ $fullname }} -o jsonpath='{range .status.loadBalancer.ingress[*]}{.ip}{.hostname}{"\n"}{end}' | head -n 1)
+  [ -n "$SERVICE_IP" ] && echo http://$SERVICE_IP:{{ .Values.service.port }}{{ $endpoint }} || echo "LoadBalancer address is not assigned yet, re-run the commands above later"
+{{- else if contains "ClusterIP" .Values.service.type }}
+  export POD_NAME=$(kubectl get pods --namespace {{ $ns }} -l "{{ include "vm.keyValue" (fromYaml (include "vm.selectorLabels" $ctx)) }}" -o jsonpath="{.items[0].metadata.name}")
+  export CONTAINER_PORT=$(kubectl get pod --namespace {{ $ns }} $POD_NAME -o jsonpath="{.spec.containers[0].ports[0].containerPort}")
+  echo "Visit http://127.0.0.1:8080{{ $endpoint }} to use your application"
+  kubectl --namespace {{ $ns }} port-forward $POD_NAME 8080:$CONTAINER_PORT
+{{- end }}
