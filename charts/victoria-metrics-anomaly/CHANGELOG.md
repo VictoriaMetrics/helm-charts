@@ -1,5 +1,13 @@
 ## Next release
 
+- TODO
+
+## v1.12.23
+
+**Release date:** 16 Dec 2026
+
+![Helm: v3](https://img.shields.io/badge/Helm-v3.14%2B-informational?color=informational&logo=helm&link=https%3A%2F%2Fgithub.com%2Fhelm%2Fhelm%2Freleases%2Ftag%2Fv3.14.0) ![AppVersion: v1.34.1](https://img.shields.io/badge/v1.34.1-success?logo=VictoriaMetrics&labelColor=gray&link=https%3A%2F%2Fdocs.victoriametrics.com%2Fanomaly-detection%2Fchangelog%2F%23v1341)
+
 - upgraded [`vmanomaly`](https://docs.victoriametrics.com/anomaly-detection/) to [1.34.1](https://docs.victoriametrics.com/anomaly-detection/changelog/#v1341). The state saved by v1.34.0 stays compatible, so no refit is needed.
 
 ## v1.12.22
