@@ -1,6 +1,6 @@
 ## Next release
 
-- TODO
+- added `mcp.passthroughHeaders` to forward headers of incoming MCP requests to VictoriaTraces.
 
 ## v0.3.0
 

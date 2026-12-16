@@ -238,3 +238,23 @@ tests:
     asserts:
       - failedTemplate:
           errorMessage: either .Values.vt.cloudAPIKey or .Values.vt.entrypoint should be set
+
+  - it: joins passthroughHeaders into MCP_PASSTHROUGH_HEADERS
+    set:
+      mcp.passthroughHeaders:
+        - X-Scope-OrgID
+        - X-Tenant
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MCP_PASSTHROUGH_HEADERS
+            value: X-Scope-OrgID,X-Tenant
+
+  - it: omits MCP_PASSTHROUGH_HEADERS by default
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MCP_PASSTHROUGH_HEADERS
+          any: true

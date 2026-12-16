@@ -96,6 +96,10 @@ spec:
             - name: VT_INSTANCE_HEADERS
               value: {{ join "," . | quote }}
             {{- end }}
+            {{- with .Values.mcp.passthroughHeaders }}
+            - name: MCP_PASSTHROUGH_HEADERS
+              value: {{ join "," . | quote }}
+            {{- end }}
             {{- with .Values.mcp.disable.tools }}
             - name: MCP_DISABLED_TOOLS
               value: {{ join "," . | quote }}
