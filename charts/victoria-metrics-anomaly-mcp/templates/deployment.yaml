@@ -116,6 +116,14 @@ spec:
             - name: MCP_PASSTHROUGH_HEADERS
               value: {{ join "," . | quote }}
             {{- end }}
+            {{- with .Values.mcp.disable.resources }}
+            - name: MCP_DISABLE_RESOURCES
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.mcp.stateless }}
+            - name: MCP_STATELESS
+              value: {{ . | quote }}
+            {{- end }}
             {{- with .Values.mcp.disable.tools }}
             - name: MCP_DISABLED_TOOLS
               value: {{ join "," . | quote }}

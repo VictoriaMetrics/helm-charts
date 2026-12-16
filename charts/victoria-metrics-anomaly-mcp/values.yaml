@@ -1,4 +1,4 @@
-# -- Number of replicas. Ignored when `horizontalPodAutoscaler.enabled` is true
+# -- Number of replicas. Ignored when `horizontalPodAutoscaler.enabled` is true. See `mcp.stateless` before raising it above 1
 replicaCount: 1
 
 # -- Deployment update strategy. Details are [here](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/#strategy)
@@ -66,6 +66,10 @@ mcp:
   disable:
     # list of tool names to disable
     tools: []
+    # disable all resources (documentation search will continue to work)
+    resources: false
+  # -- Ignore `Mcp-Session-Id` instead of validating it (`MCP_STATELESS`). Sessions are kept in pod memory, so enable it, or set up session affinity, when running more than one replica in `http` mode
+  stateless: false
   # Defines the heartbeat interval for the streamable-http protocol. It means the MCP server will send a heartbeat to the client through the GET connection, to keep the connection alive from being closed by the network infrastructure (e.g. gateways)
   heartbeatInterval: 30s
   # -- Bearer token MCP clients must send as `Authorization: Bearer <token>` (`MCP_AUTH_TOKEN`). Accepts a plain string or an env `valueFrom` source such as `secretKeyRef`. Empty disables authentication. `/health/*` and `/metrics` stay public
@@ -264,7 +268,7 @@ topologySpreadConstraints: []
 
 # -- Horizontal Pod Autoscaler. Details are [here](https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/)
 horizontalPodAutoscaler:
-  # -- Use HPA for the MCP server deployment. Disables `replicaCount`
+  # -- Use HPA for the MCP server deployment. Disables `replicaCount`. See `mcp.stateless`
   enabled: false
   # -- Minimum replicas for HPA to use to scale the deployment
   minReplicas: 2

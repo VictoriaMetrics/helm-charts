@@ -10,7 +10,7 @@ tests:
       route.hostnames: [mcp.example.com]
     asserts:
       - matchRegexRaw:
-          pattern: Visit http://\$APP_HOSTNAME/ to use your application
+          pattern: Visit \$\{APP_SCHEME:-http\}://\$APP_HOSTNAME/mcp to use your application
 
   - it: renders for an HTTPRoute match without a path
     set:
@@ -26,3 +26,111 @@ tests:
           pattern: export APP_HOSTNAME=mcp.example.com
       - notMatchRegexRaw:
           pattern: Visit http
+
+  - it: reads the URL scheme from the gateway listener
+    set:
+      route.enabled: true
+      route.hostnames: [mcp.example.com]
+      route.parentRefs:
+        - name: gw
+          namespace: infra
+          sectionName: https
+    asserts:
+      - matchRegexRaw:
+          pattern: export APP_SCHEME=\$\(kubectl get --namespace infra gateway/gw -o jsonpath="\{\.spec\.listeners\[\?\(@\.name=='https'\)\]\.protocol\}"
+
+  - it: picks the ingress scheme per host
+    set:
+      ingress.enabled: true
+      ingress.hosts:
+        - host: secure.example.com
+          paths: [{path: /, pathType: Prefix}]
+        - host: plain.example.com
+          paths: [{path: /, pathType: Prefix}]
+      ingress.tls:
+        - secretName: tls
+          hosts: [secure.example.com]
+    asserts:
+      - matchRegexRaw:
+          pattern: https://secure\.example\.com/mcp
+      - matchRegexRaw:
+          pattern: "[^s]://plain\\.example\\.com/mcp"
+      - notMatchRegexRaw:
+          pattern: https://plain
+
+  - it: prints the sse endpoint in sse mode
+    set:
+      mcp.mode: sse
+    asserts:
+      - matchRegexRaw:
+          pattern: Visit http://127\.0\.0\.1:8080/sse to use your application
+
+  - it: waits for the LoadBalancer address instead of indexing a missing ingress
+    set:
+      service.type: LoadBalancer
+    asserts:
+      - matchRegexRaw:
+          pattern: range \.status\.loadBalancer\.ingress\[\*\]
+      - matchRegexRaw:
+          pattern: '\[ -n "\$SERVICE_IP" \] && echo http://\$SERVICE_IP:8080/mcp'
+
+  - it: skips Gateway lookups when route.parentRefs is empty
+    set:
+      route.enabled: true
+      route.parentRefs: []
+    asserts:
+      - notMatchRegexRaw:
+          pattern: gateway/
+      - matchRegexRaw:
+          pattern: export APP_HOSTNAME="<hostname of your Gateway listener>"
+      - matchRegexRaw:
+          pattern: Visit \$\{APP_SCHEME:-http\}://\$APP_HOSTNAME/mcp
+
+  - it: warns about a rewrite for a non-root HTTPRoute path
+    set:
+      route.enabled: true
+      route.hostnames: [mcp.example.com]
+      route.rules:
+        - matches:
+            - path:
+                type: PathPrefix
+                value: /vmanomaly
+    asserts:
+      - matchRegexRaw:
+          pattern: Visit \$\{APP_SCHEME:-http\}://\$APP_HOSTNAME/vmanomaly to use
+      - matchRegexRaw:
+          pattern: paths other than / need a rewrite
+
+  - it: keeps an exact /mcp HTTPRoute match without a rewrite note
+    set:
+      route.enabled: true
+      route.hostnames: [mcp.example.com]
+      route.rules:
+        - matches:
+            - path:
+                type: Exact
+                value: /mcp
+    asserts:
+      - matchRegexRaw:
+          pattern: \$APP_HOSTNAME/mcp to use
+      - notMatchRegexRaw:
+          pattern: need a rewrite
+
+  - it: warns about a rewrite for an exact root ingress path
+    set:
+      ingress.enabled: true
+      ingress.hosts:
+        - host: mcp.example.com
+          paths: [{path: /, pathType: Exact}]
+    asserts:
+      - matchRegexRaw:
+          pattern: http://mcp\.example\.com/\n
+      - matchRegexRaw:
+          pattern: paths other than / need a rewrite
+
+  - it: takes only the first LoadBalancer address
+    set:
+      service.type: LoadBalancer
+    asserts:
+      - matchRegexRaw:
+          pattern: \| head -n 1\)

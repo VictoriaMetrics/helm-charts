@@ -321,3 +321,32 @@ tests:
           content:
             name: MCP_PASSTHROUGH_HEADERS
             value: Authorization
+
+  - it: sets MCP_DISABLE_RESOURCES and MCP_STATELESS when enabled
+    set:
+      mcp.disable.resources: true
+      mcp.stateless: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MCP_DISABLE_RESOURCES
+            value: "true"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MCP_STATELESS
+            value: "true"
+
+  - it: omits MCP_DISABLE_RESOURCES and MCP_STATELESS by default
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MCP_DISABLE_RESOURCES
+          any: true
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MCP_STATELESS
+          any: true
