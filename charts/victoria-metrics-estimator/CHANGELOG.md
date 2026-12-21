@@ -1,5 +1,13 @@
 ## Next release
 
+- TODO
+
+## v0.3.0
+
+**Release date:** 21 Dec 2026
+
+![Helm: v3](https://img.shields.io/badge/Helm-v3.14%2B-informational?color=informational&logo=helm&link=https%3A%2F%2Fgithub.com%2Fhelm%2Fhelm%2Freleases%2Ftag%2Fv3.14.0) ![AppVersion: v0.1.20](https://img.shields.io/badge/v0.1.20-success?logo=VictoriaMetrics&labelColor=gray&link=https%3A%2F%2Fgithub.com%2FVictoriaMetrics%2Fvmestimator%2Freleases%23v0120)
+
 **Update note 1**: `mode` and `single` values are removed, rendering fails if they're set. Storage nodes always run as the `vmestimator-storage-<release>` StatefulSet behind the headless `vmestimator-storage-<release>` Service, which accepts remote write data. Select nodes run only if `select.enabled: true` is set. If `single` mode was used before, move `single.*` values to `storage.*`, then send remote write data to `vmestimator-storage-<release>` and scrape estimations from it instead of the removed `vmestimator-single-<release>` Deployment and Service. If `cluster` mode was used before, replace `mode: cluster` with `select.enabled: true`, set `storage.replicaCount` explicitly since it is `1` by default now, and send remote write data to `vmestimator-storage-<release>` instead of the removed `vmestimator-storage-<release>-insert` Service.
 
 - remove `mode` support and align chart components with the `VMEstimator` resource of the VictoriaMetrics operator: storage nodes always run, select nodes are optional and enabled with `select.enabled`.
