@@ -1,5 +1,6 @@
 ## Next release
 
+- bump version of VM components to [v1.159.0](https://github.com/VictoriaMetrics/VictoriaMetrics/releases/tag/v1.159.0)
 - `autoDiscovery` enterprise check now uses the vminsert and vmselect settings, so `eula` in their `extraArgs` is honored and vmstorage settings no longer affect it. It also accepts `license.acceptEULA`.
 - bump common chart version 0.4.5 -> 0.4.7
 
