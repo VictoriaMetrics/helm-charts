@@ -1,5 +1,6 @@
 ## Next release
 
+- bump version of VM components to [v1.159.0](https://github.com/VictoriaMetrics/VictoriaMetrics/releases/tag/v1.159.0)
 - bump common chart version 0.4.5 -> 0.4.7
 
 ## v0.53.0

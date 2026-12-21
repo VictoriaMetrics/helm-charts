@@ -1,5 +1,6 @@
 ## Next release
 
+- bump version of VM components to [v1.159.0](https://github.com/VictoriaMetrics/VictoriaMetrics/releases/tag/v1.159.0)
 - fixed `vldistributed` and `vmdistributed` rendering for single-node backends. See [#3400](https://github.com/VictoriaMetrics/helm-charts/issues/3400).
 
 ## v0.100.2
