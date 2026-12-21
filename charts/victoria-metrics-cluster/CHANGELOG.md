@@ -1,5 +1,13 @@
 ## Next release
 
+- TODO
+
+## v0.58.0
+
+**Release date:** 21 Dec 2026
+
+![Helm: v3](https://img.shields.io/badge/Helm-v3.14%2B-informational?color=informational&logo=helm&link=https%3A%2F%2Fgithub.com%2Fhelm%2Fhelm%2Freleases%2Ftag%2Fv3.14.0) ![AppVersion: v1.159.0](https://img.shields.io/badge/v1.159.0-success?logo=VictoriaMetrics&labelColor=gray&link=https%3A%2F%2Fdocs.victoriametrics.com%2Fvictoriametrics%2Fchangelog%2F%23v11590)
+
 - bump version of VM components to [v1.159.0](https://github.com/VictoriaMetrics/VictoriaMetrics/releases/tag/v1.159.0)
 - `autoDiscovery` enterprise check now uses the vminsert and vmselect settings, so `eula` in their `extraArgs` is honored and vmstorage settings no longer affect it. It also accepts `license.acceptEULA`.
 - bump common chart version 0.4.5 -> 0.4.7
