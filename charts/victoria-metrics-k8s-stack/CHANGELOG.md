@@ -1,8 +1,11 @@
 ## Next release
 
+**Update note 1**: the grafana dependency chart no longer passes Grafana admin credentials to the dashboards and datasources sidecars as `REQ_USERNAME`/`REQ_PASSWORD`, Grafana is reloaded by a script that gets them as `GRAFANA_API_USERNAME`/`GRAFANA_API_PASSWORD` instead. Rendering fails if `REQ_USERNAME`, `REQ_PASSWORD` or their `_FILE` variants are set in `grafana.sidecar.<type>.env` or `grafana.sidecar.<type>.envValueFrom`, use `GRAFANA_API_USERNAME` and `GRAFANA_API_PASSWORD` there. A custom `grafana.sidecar.<type>.script` no longer gets these credentials, and `*.url` keys of watched ConfigMaps and Secrets are downloaded without them.
+
 - bump default VMAnomaly version to [v1.34.1](https://docs.victoriametrics.com/anomaly-detection/changelog/#v1341)
 - bump kube-state-metrics dependency chart to version 9.2.0
 - bump prometheus-node-exporter dependency chart to version 6.0.1
+- bump grafana dependency chart to version 15.5.1 (Grafana 13.4.0), see update note 1. The default Grafana liveness probe now calls `/healthz` instead of `/api/health`, set `grafana.livenessProbe.httpGet.path: /api/health` to keep the previous behaviour.
 
 ## v0.101.0
 
