@@ -1,5 +1,5 @@
 # renovate: image=alpine/helm
-HELM_IMAGE = alpine/helm:4.3.2
+HELM_IMAGE = alpine/helm:4.3.3
 # renovate: image=quay.io/helmpack/chart-testing
 CT_IMAGE = quay.io/helmpack/chart-testing:v3.15.0
 HELM?=helm-docker
