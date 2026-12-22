@@ -1,5 +1,6 @@
 ## Next release
 
+- bump version of VictoriaMetrics MCP to [v1.23.0](https://github.com/victoriametrics/mcp-victoriametrics/releases/tag/v1.23.0)
 - bump common chart version 0.4.5 -> 0.4.7
 
 ## v0.5.0

@@ -1,5 +1,6 @@
 ## Next release
 
+- bump version of VictoriaTraces MCP to [v1.7.0](https://github.com/victoriametrics/mcp-victoriatraces/releases/tag/v1.7.0)
 - added `mcp.passthroughHeaders` to forward headers of incoming MCP requests to VictoriaTraces.
 
 ## v0.3.0

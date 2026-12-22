@@ -1,6 +1,6 @@
 ## Next release
 
-- TODO
+- bump version of VictoriaLogs MCP to [v1.12.0](https://github.com/victoriametrics/mcp-victorialogs/releases/tag/v1.12.0)
 
 ## v0.3.0
 

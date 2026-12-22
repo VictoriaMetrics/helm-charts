@@ -1,6 +1,8 @@
 ## Next release
 
-- TODO
+- bump default VMAnomaly version to [v1.34.1](https://docs.victoriametrics.com/anomaly-detection/changelog/#v1341)
+- bump kube-state-metrics dependency chart to version 9.2.0
+- bump prometheus-node-exporter dependency chart to version 6.0.1
 
 ## v0.101.0
 
