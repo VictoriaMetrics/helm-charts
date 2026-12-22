@@ -1,5 +1,5 @@
 # renovate: image=ghcr.io/norwoodj/helm-docs
-HELM_DOCS_IMAGE = ghcr.io/norwoodj/helm-docs:v1.15.1
+HELM_DOCS_IMAGE = ghcr.io/norwoodj/helm-docs:v1.16.1
 
 gen-docs:
 	$(CONTAINER_TOOL) run --rm \
