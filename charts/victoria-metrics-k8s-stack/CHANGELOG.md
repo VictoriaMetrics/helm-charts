@@ -1,5 +1,13 @@
 ## Next release
 
+- TODO
+
+## v0.102.0
+
+**Release date:** 26 Dec 2026
+
+![Helm: v3](https://img.shields.io/badge/Helm-v3.14%2B-informational?color=informational&logo=helm&link=https%3A%2F%2Fgithub.com%2Fhelm%2Fhelm%2Freleases%2Ftag%2Fv3.14.0) ![AppVersion: v1.159.0](https://img.shields.io/badge/v1.159.0-success?logo=VictoriaMetrics&labelColor=gray&link=https%3A%2F%2Fdocs.victoriametrics.com%2Fvictoriametrics%2Fchangelog%2F%23v11590) ![VM Operator: 0.69.0](https://img.shields.io/badge/VM_Operator-0.69.0-success?logo=kubernetes&logoColor=7B3FE4&labelColor=white&link=https%3A%2F%2Fdocs.victoriametrics.com%2Fhelm%2Fvictoria-metrics-operator%2Fchangelog%2F%230690)
+
 **Update note 1**: the grafana dependency chart no longer passes Grafana admin credentials to the dashboards and datasources sidecars as `REQ_USERNAME`/`REQ_PASSWORD`, Grafana is reloaded by a script that gets them as `GRAFANA_API_USERNAME`/`GRAFANA_API_PASSWORD` instead. Rendering fails if `REQ_USERNAME`, `REQ_PASSWORD` or their `_FILE` variants are set in `grafana.sidecar.<type>.env` or `grafana.sidecar.<type>.envValueFrom`, use `GRAFANA_API_USERNAME` and `GRAFANA_API_PASSWORD` there. A custom `grafana.sidecar.<type>.script` no longer gets these credentials, and `*.url` keys of watched ConfigMaps and Secrets are downloaded without them.
 
 - bump version of VL components to [v1.57.0](https://github.com/VictoriaMetrics/VictoriaLogs/releases/tag/v1.57.0)
