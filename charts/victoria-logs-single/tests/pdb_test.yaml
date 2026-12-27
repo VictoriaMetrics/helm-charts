@@ -1,0 +1,28 @@
+suite: pod disruption budget labels
+set:
+  podDisruptionBudget.enabled: true
+templates:
+  - pdb.yaml
+tests:
+  - it: "no extra labels by default"
+    asserts:
+      - isKind:
+          of: PodDisruptionBudget
+      - notExists:
+          path: metadata.labels.team
+  - it: "extraLabels are added to metadata, but not to the selector"
+    set:
+      podDisruptionBudget.extraLabels.team: platform
+    asserts:
+      - equal:
+          path: metadata.labels.team
+          value: platform
+      - notExists:
+          path: spec.selector.matchLabels.team
+  - it: "labels still work"
+    set:
+      podDisruptionBudget.labels.team: platform
+    asserts:
+      - equal:
+          path: metadata.labels.team
+          value: platform

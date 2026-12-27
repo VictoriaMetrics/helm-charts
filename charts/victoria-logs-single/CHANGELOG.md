@@ -1,6 +1,6 @@
 ## Next release
 
-- TODO
+- respect `podDisruptionBudget.extraLabels`. Previously it was listed in values, but had no effect.
 
 ## v0.13.16
 
