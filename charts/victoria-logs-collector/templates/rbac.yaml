@@ -16,7 +16,7 @@ metadata:
   labels: {{ include "vm.labels" $ctx | nindent 4 }}
 subjects:
   - kind: ServiceAccount
-    name: {{ tpl ((.Values.serviceAccount).name | default (include "vm.plain.fullname" $ctx)) $ctx }}
+    name: {{ tpl ((.Values.serviceAccount).name | default (include "vm.plain.fullname" $ctx)) $ctx | quote }}
     namespace: {{ include "vm.namespace" . }}
 roleRef:
   kind: ClusterRole
