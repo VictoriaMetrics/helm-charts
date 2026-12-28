@@ -30,7 +30,7 @@ spec:
       {{- with .Values.runtimeClassName }}
       runtimeClassName: {{ . }}
       {{- end }}
-      serviceAccountName: {{ include "vm.plain.fullname" $ctx }}
+      serviceAccountName: {{ tpl ((.Values.serviceAccount).name | default (include "vm.plain.fullname" $ctx)) $ctx | quote }}
       {{- with .Values.dnsConfig }}
       dnsConfig:
         {{- toYaml . | nindent 8 }}

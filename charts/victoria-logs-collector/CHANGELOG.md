@@ -1,6 +1,6 @@
 ## Next release
 
-- TODO
+- respect `serviceAccount.name` in the ServiceAccount, ClusterRoleBinding and DaemonSet. Previously it was listed in values, but had no effect.
 
 ## v0.3.12
 
