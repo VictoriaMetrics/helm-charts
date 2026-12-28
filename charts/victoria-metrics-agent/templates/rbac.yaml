@@ -23,7 +23,7 @@ roleRef:
   name: {{ $fullname }}
 subjects:
   - kind: ServiceAccount
-    name: {{ (.Values.serviceAccount).name | default $fullname }}
+    name: {{ tpl ((.Values.serviceAccount).name | default $fullname) $ }}
     namespace: {{ $ns }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1

@@ -1,6 +1,8 @@
 ## Next release
 
 - respect `serviceAccount.name` in the ServiceAccount, ClusterRoleBinding and DaemonSet. Previously it was listed in values, but had no effect.
+- respect `annotations` in the DaemonSet. Previously it was listed in values, but had no effect.
+- render `serviceAccount.name` templates with the root context, e.g. `{{ .Release.Name }}`. Previously only `{{ .helm.Release.Name }}` rendered, replace `.helm.` with `.` in custom names when upgrading.
 
 ## v0.3.12
 

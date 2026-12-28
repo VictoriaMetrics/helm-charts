@@ -1,6 +1,7 @@
 ## Next release
 
-- TODO
+- add `storage.podDisruptionBudget.labels` and `select.podDisruptionBudget.labels` to set extra PodDisruptionBudget labels, the same as other charts.
+- remove unused `nameOverride` from values. It had no effect, because the chart does not support legacy naming.
 
 ## v0.3.0
 

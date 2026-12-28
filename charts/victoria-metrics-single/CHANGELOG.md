@@ -1,6 +1,8 @@
 ## Next release
 
-- TODO
+- respect `server.persistentVolume.volumeAttributesClassName` in StatefulSet mode. Previously it was applied only in Deployment mode.
+- render `serviceAccount.name` templates with the root context, e.g. `{{ .Release.Name }}`. Previously only `{{ .helm.Release.Name }}` rendered, replace `.helm.` with `.` in custom names when upgrading.
+- apply `tpl` to `serviceAccount.name` in the StatefulSet/Deployment and ClusterRoleBinding. Previously a templated name pointed them at a non-existent ServiceAccount.
 
 ## v0.54.0
 

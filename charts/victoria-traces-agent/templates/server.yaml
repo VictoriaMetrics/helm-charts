@@ -35,7 +35,7 @@ spec:
       {{- $_ := unset $ctx "extraAnnotations" }}
     spec:
       {{- if or (.Values.serviceAccount).name (.Values.serviceAccount).create }}
-      serviceAccountName: {{ tpl ((.Values.serviceAccount).name | default (include "vm.plain.fullname" $ctx)) $ctx }}
+      serviceAccountName: {{ tpl ((.Values.serviceAccount).name | default (include "vm.plain.fullname" $ctx)) $ }}
       {{- end }}
       automountServiceAccountToken: {{ .Values.serviceAccount.automountToken }}
       {{- with (.Values.imagePullSecrets | default (.Values.global).imagePullSecrets) }}

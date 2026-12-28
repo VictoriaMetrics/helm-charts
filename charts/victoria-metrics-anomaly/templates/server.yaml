@@ -31,6 +31,11 @@ metadata:
   namespace: {{ $ns }}
   name: {{ $fullname }}
   labels: {{ include "vm.labels" $ctx | nindent 4 }}
+  {{- $_ := set $ctx "extraAnnotations" .Values.annotations }}
+  {{- with (include "vm.annotations" $ctx) }}
+  annotations: {{ . | nindent 4 }}
+  {{- end }}
+  {{- $_ := unset $ctx "extraAnnotations" }}
 spec:
   {{- with $modeOpts.spec }}
   {{- toYaml . | nindent 2 }}
@@ -57,10 +62,10 @@ spec:
       {{- $_ := unset $ctx "extraLabels" }}
     spec:
       {{- if or (.Values.serviceAccount).name (.Values.serviceAccount).create }}
-      serviceAccountName: {{ tpl ((.Values.serviceAccount).name | default $fullname) $ctx }}
+      serviceAccountName: {{ tpl ((.Values.serviceAccount).name | default $fullname) $ }}
       automountServiceAccountToken: {{ .Values.serviceAccount.automountToken }}
       {{- end }}
-      {{- if .Values.podSecurityContext}}
+      {{- if .Values.podSecurityContext.enabled }}
       securityContext: {{ include "vm.securityContext" (dict "securityContext" .Values.podSecurityContext "helm" .) | nindent 8 }}
       {{- end }}
       {{- with (.Values.imagePullSecrets | default .Values.global.imagePullSecrets) }}

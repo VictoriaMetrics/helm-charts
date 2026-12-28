@@ -17,8 +17,6 @@ global:
   # -- Labels added to all resources
   extraLabels: {}
 
-# -- Override chart name
-nameOverride: ""
 # -- Override the base name used for chart-wide shared resources (ConfigMap, ServiceAccount, NetworkPolicy)
 # and, unless a component sets its own fullnameOverride, as the base for that component's resource names too
 fullnameOverride: ""
@@ -97,6 +95,8 @@ storage:
     minAvailable: 0
     maxUnavailable: 0
     unhealthyPodEvictionPolicy:
+    # -- Extra labels for PodDisruptionBudget
+    labels: {}
 
 # -- (object) Settings of select nodes, which query all storage nodes and expose merged cardinality estimations
 select:
@@ -134,6 +134,8 @@ select:
     minAvailable: 0
     maxUnavailable: 0
     unhealthyPodEvictionPolicy:
+    # -- Extra labels for PodDisruptionBudget
+    labels: {}
 
 podSecurityContext:
   enabled: true

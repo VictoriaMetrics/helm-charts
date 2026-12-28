@@ -211,7 +211,7 @@ Otherwise each component gets its own account, as in the VictoriaMetrics operato
   {{- if eq (include "vm.useLegacyNaming" .) "false" -}}
     {{- $default = include "vm.plain.fullname" . -}}
   {{- end -}}
-  {{- tpl (($Values.serviceAccount).name | default $default) . -}}
+  {{- tpl (($Values.serviceAccount).name | default $default) (.helm | default .) -}}
 {{- end -}}
 
 {{- /*

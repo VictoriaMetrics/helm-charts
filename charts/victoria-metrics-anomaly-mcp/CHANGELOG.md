@@ -1,6 +1,6 @@
 ## Next release
 
-- TODO
+- remove unused `nameOverride` from values. It had no effect, because the chart does not support legacy naming.
 
 ## v0.1.1
 

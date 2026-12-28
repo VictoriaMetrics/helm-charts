@@ -16,7 +16,7 @@ metadata:
   {{- $_ := unset $ctx "extraAnnotations" }}
 subjects:
 - kind: ServiceAccount
-  name: {{ (.Values.serviceAccount).name | default $fullname }}
+  name: {{ tpl ((.Values.serviceAccount).name | default $fullname) $ }}
   namespace: {{ $ns }}
 roleRef:
   kind: ClusterRole

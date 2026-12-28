@@ -86,7 +86,7 @@
   {{- $args := dict -}}
   {{- $extraArgs := $app.extraArgs | default dict }}
   {{- if and (empty $app.retentionPeriod) (empty $app.retentionDiskSpaceUsage) -}}
-    {{- fail "either .Values.server.retentionPeriod or .Values.server.retentionDiskSpaceUsage should be defined" -}}
+    {{- fail "either .Values.vtstorage.retentionPeriod or .Values.vtstorage.retentionDiskSpaceUsage should be defined" -}}
   {{- end -}}
   {{- with $app.retentionPeriod -}}
     {{- $_ := set $args "retentionPeriod" $app.retentionPeriod -}}

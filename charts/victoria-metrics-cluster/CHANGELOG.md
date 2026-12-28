@@ -1,6 +1,8 @@
 ## Next release
 
-- TODO
+- respect `vmselect.persistentVolume.subPath`. Previously it was listed in values, but had no effect.
+- render `serviceAccount.name` templates with the root context, e.g. `{{ .Release.Name }}`. Previously only `{{ .helm.Release.Name }}` rendered, replace `.helm.` with `.` in custom names when upgrading.
+- remove unused `global.image.vm.tag`, `vminsert.service.udp`, `vmauth.service.udp` and `vmauth.suppressStorageFQDNsRender` from values. They had no effect: UDP ports are exposed whenever the matching listen address is set.
 
 ## v0.58.0
 

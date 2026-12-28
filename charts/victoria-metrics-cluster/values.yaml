@@ -11,9 +11,6 @@ global:
   image:
     # -- Image registry, that can be shared across multiple helm charts
     registry: ""
-    vm:
-      # -- Image tag for all vm charts
-      tag: ""
   # -- Openshift security context compatibility configuration
   compatibility:
     openshift:
@@ -696,9 +693,6 @@ vminsert:
     nodePort: ""
     # -- Service type
     type: ClusterIP
-    # -- Enable UDP port. used if you have `spec.opentsdbListenAddr` specified
-    # Make sure that service is not type `LoadBalancer`, as it requires `MixedProtocolLBService` feature gate. Check [here](https://kubernetes.io/docs/reference/command-line-tools-reference/feature-gates/) for details
-    udp: false
     # -- Health check node port for a service. Check [here](https://kubernetes.io/docs/tasks/access-application-cluster/create-external-load-balancer/#preserving-the-client-source-ip) for details
     healthCheckNodePort: ""
     # -- Service external traffic policy. Check [here](https://kubernetes.io/docs/tasks/access-application-cluster/create-external-load-balancer/#preserving-the-client-source-ip) for details
@@ -880,8 +874,6 @@ vmauth:
     #- configMapRef:
     #    name: special-config
 
-  # -- Suppress rendering `--storageNode` FQDNs based on `vmstorage.replicaCount` value. If true suppress rendering `--storageNodes`, they can be re-defined in extraArgs
-  suppressStorageFQDNsRender: false
   # Readiness & Liveness probes
   probe:
     # -- VMAuth readiness probe
@@ -1044,10 +1036,6 @@ vmauth:
     nodePort: ""
     # -- Service type
     type: ClusterIP
-    # -- Enable UDP port. used if you have `spec.opentsdbListenAddr` specified
-    # Make sure that service is not type `LoadBalancer`, as it requires `MixedProtocolLBService` feature gate.
-    # Check [here](https://kubernetes.io/docs/reference/command-line-tools-reference/feature-gates/)
-    udp: false
     # -- Health check node port for a service. Check [here](https://kubernetes.io/docs/tasks/access-application-cluster/create-external-load-balancer/#preserving-the-client-source-ip) for details
     healthCheckNodePort: ""
     # -- Service external traffic policy. Check [here](https://kubernetes.io/docs/tasks/access-application-cluster/create-external-load-balancer/#preserving-the-client-source-ip) for details

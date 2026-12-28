@@ -7,6 +7,11 @@ metadata:
   name: {{ include "vm.plain.fullname" $ctx }}
   namespace: {{ include "vm.namespace" $ctx }}
   labels: {{ include "vm.labels" $ctx | nindent 4 }}
+  {{- $_ := set $ctx "extraAnnotations" .Values.annotations }}
+  {{- with (include "vm.annotations" $ctx) }}
+  annotations: {{ . | nindent 4 }}
+  {{- end }}
+  {{- $_ := unset $ctx "extraAnnotations" }}
 spec:
   {{- with .Values.updateStrategy }}
   updateStrategy: {{ toYaml . | nindent 4 }}
@@ -30,7 +35,7 @@ spec:
       {{- with .Values.runtimeClassName }}
       runtimeClassName: {{ . }}
       {{- end }}
-      serviceAccountName: {{ tpl ((.Values.serviceAccount).name | default (include "vm.plain.fullname" $ctx)) $ctx | quote }}
+      serviceAccountName: {{ tpl ((.Values.serviceAccount).name | default (include "vm.plain.fullname" $ctx)) $ | quote }}
       {{- with .Values.dnsConfig }}
       dnsConfig:
         {{- toYaml . | nindent 8 }}

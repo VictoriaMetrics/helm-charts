@@ -60,7 +60,7 @@ spec:
       schedulerName: {{ . }}
       {{- end }}
       {{- if or (.Values.serviceAccount).name (.Values.serviceAccount).create }}
-      serviceAccountName: {{ tpl ((.Values.serviceAccount).name | default $fullname) $ctx }}
+      serviceAccountName: {{ tpl ((.Values.serviceAccount).name | default $fullname) $ }}
       automountServiceAccountToken: {{ .Values.serviceAccount.automountToken }}
       {{- end }}
       {{- if $app.podSecurityContext.enabled }}
@@ -214,6 +214,9 @@ spec:
       spec:
         {{- with $pvc.accessModes }}
         accessModes: {{ toYaml . | nindent 10 }}
+        {{- end }}
+        {{- with $pvc.volumeAttributesClassName }}
+        volumeAttributesClassName: {{ . }}
         {{- end }}
         resources:
           requests:

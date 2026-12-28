@@ -1,6 +1,7 @@
 ## Next release
 
-- TODO
+- respect `ingressInternal.extraLabels`. Previously the internal Ingress used `ingress.extraLabels` instead.
+- render `serviceAccount.name` templates with the root context, e.g. `{{ .Release.Name }}`. Previously only `{{ .helm.Release.Name }}` rendered, replace `.helm.` with `.` in custom names when upgrading.
 
 ## v0.49.0
 

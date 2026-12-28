@@ -1,6 +1,7 @@
 ## Next release
 
 - bump version of VictoriaLogs MCP to [v1.12.0](https://github.com/victoriametrics/mcp-victorialogs/releases/tag/v1.12.0)
+- render `serviceAccount.name` templates with the root context, e.g. `{{ .Release.Name }}`. Previously only `{{ .helm.Release.Name }}` rendered, replace `.helm.` with `.` in custom names when upgrading.
 
 ## v0.3.0
 

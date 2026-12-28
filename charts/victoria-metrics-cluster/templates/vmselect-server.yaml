@@ -58,7 +58,7 @@ spec:
       schedulerName: {{ . }}
       {{- end }}
       {{- if or (.Values.serviceAccount).name (.Values.serviceAccount).create }}
-      serviceAccountName: {{ tpl ((.Values.serviceAccount).name | default $sa) $ctx }}
+      serviceAccountName: {{ tpl ((.Values.serviceAccount).name | default $sa) $ }}
       automountServiceAccountToken: {{ .Values.serviceAccount.automountToken }}
       {{- end }}
       {{- if $app.podSecurityContext.enabled }}
@@ -119,6 +119,9 @@ spec:
           volumeMounts:
             - mountPath: {{ $app.cacheMountPath }}
               name: {{ $storageName }}
+              {{- with $pvc.subPath }}
+              subPath: {{ . }}
+              {{- end }}
             {{- range $app.extraHostPathMounts }}
             - name: {{ tpl .name $ctx }}
               mountPath: {{ .mountPath }}

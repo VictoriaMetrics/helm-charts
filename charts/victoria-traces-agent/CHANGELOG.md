@@ -1,6 +1,8 @@
 ## Next release
 
 - bump common chart version 0.4.5 -> 0.4.7
+- render `serviceAccount.name` templates with the root context, e.g. `{{ .Release.Name }}`. Previously only `{{ .helm.Release.Name }}` rendered, replace `.helm.` with `.` in custom names when upgrading.
+- remove unused `nameOverride` from values. It had no effect, because the chart does not support legacy naming.
 
 ## v0.2.2
 

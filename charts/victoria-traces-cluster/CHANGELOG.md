@@ -3,6 +3,8 @@
 - bump vmauth version to [v1.159.0](https://github.com/VictoriaMetrics/VictoriaMetrics/releases/tag/v1.159.0).
 - exposed the existing `useLegacyNaming` option in `values.yaml` with its current default (`true`) and documented it. Previously it could be set, but wasn't listed in values. When set to `false`, resource names and labels follow the VictoriaMetrics operator convention (e.g. `<type>-<release>` names).
 - bump common chart version 0.4.5 -> 0.4.7
+- render `serviceAccount.name` templates with the root context, e.g. `{{ .Release.Name }}`. Previously only `{{ .helm.Release.Name }}` rendered, replace `.helm.` with `.` in custom names when upgrading.
+- fix the retention validation error to point to `vtstorage.*` keys instead of non-existent `server.*` keys.
 
 ## v0.2.13
 

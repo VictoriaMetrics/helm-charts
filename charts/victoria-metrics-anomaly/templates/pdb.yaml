@@ -9,7 +9,7 @@ kind: PodDisruptionBudget
 metadata:
   name: {{ $fullname }}
   namespace: {{ $ns }}
-  {{- $_ := set $ctx "extraLabels" $pdb.extraLabels }}
+  {{- $_ := set $ctx "extraLabels" ($pdb.extraLabels | default $pdb.labels) }}
   labels: {{ include "vm.labels" $ctx | nindent 4 }}
   {{- $_ := unset $ctx "extraLabels" }}
 spec:

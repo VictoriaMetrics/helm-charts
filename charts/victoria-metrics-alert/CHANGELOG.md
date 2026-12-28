@@ -1,6 +1,7 @@
 ## Next release
 
-- TODO
+- respect `server.labels` and `alertmanager.persistentVolume.subPath`. Previously they were listed in values, but had no effect.
+- render `serviceAccount.name` templates with the root context, e.g. `{{ .Release.Name }}`. Previously only `{{ .helm.Release.Name }}` rendered, replace `.helm.` with `.` in custom names when upgrading.
 
 ## v0.56.0
 

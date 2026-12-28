@@ -2,6 +2,8 @@
 
 - add `admissionWebhooks.certManager.ca.privateKey` and `admissionWebhooks.certManager.cert.privateKey` to set `spec.privateKey` (for example `algorithm: ECDSA`) of the cert-manager Certificates for the webhook. Default output is unchanged.
 - bump common chart version 0.4.5 -> 0.4.7
+- render `serviceAccount.name` templates with the root context, e.g. `{{ .Release.Name }}`. Previously only `{{ .helm.Release.Name }}` rendered, replace `.helm.` with `.` in custom names when upgrading.
+- apply `tpl` to `serviceAccount.name` in the Deployment, RoleBinding and ClusterRoleBinding. Previously a templated name pointed them at a non-existent ServiceAccount.
 
 ## v0.69.0
 

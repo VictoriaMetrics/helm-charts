@@ -1,6 +1,7 @@
 ## Next release
 
-- TODO
+- render `serviceAccount.name` templates with the root context, e.g. `{{ .Release.Name }}`. Previously only `{{ .helm.Release.Name }}` rendered, replace `.helm.` with `.` in custom names when upgrading.
+- apply `tpl` to `serviceAccount.name` in the RoleBinding/ClusterRoleBinding subject. Previously a templated name pointed the binding at a non-existent ServiceAccount.
 
 ## v0.55.0
 

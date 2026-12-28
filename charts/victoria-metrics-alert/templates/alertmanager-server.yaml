@@ -107,6 +107,9 @@ spec:
           volumeMounts:
             - name: {{ $storageName }}
               mountPath: {{ ternary $pvc.mountPath "/data" $pvc.enabled }}
+              {{- with $pvc.subPath }}
+              subPath: {{ . }}
+              {{- end }}
             - name: config-out
               mountPath: /config
               readOnly: true

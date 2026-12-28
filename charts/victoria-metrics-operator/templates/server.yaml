@@ -53,7 +53,7 @@ spec:
       shareProcessNamespace: true
       {{- end }}
       {{- if or (.Values.serviceAccount).name (.Values.serviceAccount).create }}
-      serviceAccountName: {{ (.Values.serviceAccount).name | default $fullname }}
+      serviceAccountName: {{ tpl ((.Values.serviceAccount).name | default $fullname) $ }}
       {{- end }}
       {{- with (.Values.imagePullSecrets | default .Values.global.imagePullSecrets) }}
       imagePullSecrets: {{ toYaml . | nindent 8 }}

@@ -1,6 +1,7 @@
 ## Next release
 
-- TODO
+- respect `podDisruptionBudget.labels`, `podSecurityContext.enabled` and `annotations`. Previously they were listed in values, but had no effect.
+- render `serviceAccount.name` templates with the root context, e.g. `{{ .Release.Name }}`. Previously only `{{ .helm.Release.Name }}` rendered, replace `.helm.` with `.` in custom names when upgrading.
 
 ## v1.12.23
 

@@ -3,6 +3,8 @@
 - exposed the existing `useLegacyNaming` option in `values.yaml` with its current default (`true`) and documented it. Previously it could be set, but wasn't listed in values. When set to `false`, resource names and labels follow the VictoriaMetrics operator convention (e.g. `<type>-<release>` names).
 - bump common chart version 0.4.5 -> 0.4.7
 - respect `podDisruptionBudget.extraLabels`. Previously it was listed in values, but had no effect.
+- respect `server.persistentVolume.volumeAttributesClassName` in StatefulSet mode. Previously it was applied only in Deployment mode.
+- render `serviceAccount.name` templates with the root context, e.g. `{{ .Release.Name }}`. Previously only `{{ .helm.Release.Name }}` rendered, replace `.helm.` with `.` in custom names when upgrading.
 
 ## v0.1.13
 
