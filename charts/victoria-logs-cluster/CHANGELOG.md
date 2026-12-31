@@ -2,6 +2,7 @@
 
 - render `serviceAccount.name` templates with the root context, e.g. `{{ .Release.Name }}`. Previously only `{{ .helm.Release.Name }}` rendered, replace `.helm.` with `.` in custom names when upgrading.
 - fix the retention validation error to point to `vlstorage.*` keys instead of non-existent `server.*` keys.
+- bump vector dependency chart to version 0.64.0 (Vector 0.64.0).
 
 ## v0.2.15
 

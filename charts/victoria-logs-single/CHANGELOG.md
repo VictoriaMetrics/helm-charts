@@ -3,6 +3,8 @@
 - respect `podDisruptionBudget.extraLabels`. Previously it was listed in values, but had no effect.
 - respect `server.persistentVolume.volumeAttributesClassName` in StatefulSet mode. Previously it was applied only in Deployment mode.
 - render `serviceAccount.name` templates with the root context, e.g. `{{ .Release.Name }}`. Previously only `{{ .helm.Release.Name }}` rendered, replace `.helm.` with `.` in custom names when upgrading.
+- fix the Vector dashboard with Prometheus datasources: use `$__rate_interval` instead of fixed `[1m]`/`[5m]` rate windows, which returned no data with 60s scrape intervals, remove MetricsQL-only `or 0` from the errors panels, and replace deprecated `vector_events_discarded_total` with `vector_component_discarded_events_total`. See [#3422](https://github.com/VictoriaMetrics/helm-charts/issues/3422).
+- bump vector dependency chart to version 0.64.0 (Vector 0.64.0).
 
 ## v0.13.16
 

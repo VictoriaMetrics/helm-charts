@@ -90,7 +90,7 @@ panels:
     - datasource:
         type: {{ $defaultDatasource }}
         uid: $datasource
-      expr: {{ printf "topk(10, sum(rate(vector_component_received_events_total{component_kind=\"source\",pod_namespace=~\"$namespace\",%s=~\"$cluster\",instance=~\"$instance\"}[1m])) by(component_id,%s,pod_namespace)) by(%s)" $clusterLabel $clusterLabel $clusterLabel }}
+      expr: {{ printf "topk(10, sum(rate(vector_component_received_events_total{component_kind=\"source\",pod_namespace=~\"$namespace\",%s=~\"$cluster\",instance=~\"$instance\"}[$__rate_interval])) by(component_id,%s,pod_namespace)) by(%s)" $clusterLabel $clusterLabel $clusterLabel }}
       editorMode: code
       exemplar: false
       instant: true
@@ -145,7 +145,7 @@ panels:
     - datasource:
         type: {{ $defaultDatasource }}
         uid: $datasource
-      expr: {{ printf "topk(10, sum(rate(vector_component_received_event_bytes_total{component_kind=\"source\",pod_namespace=~\"$namespace\",%s=~\"$cluster\",instance=~\"$instance\"}[1m])) by(component_id,pod_namespace,%s)) by(%s)" $clusterLabel $clusterLabel $clusterLabel }}
+      expr: {{ printf "topk(10, sum(rate(vector_component_received_event_bytes_total{component_kind=\"source\",pod_namespace=~\"$namespace\",%s=~\"$cluster\",instance=~\"$instance\"}[$__rate_interval])) by(component_id,pod_namespace,%s)) by(%s)" $clusterLabel $clusterLabel $clusterLabel }}
       editorMode: code
       exemplar: false
       instant: true
@@ -199,7 +199,7 @@ panels:
     - datasource:
         type: {{ $defaultDatasource }}
         uid: $datasource
-      expr: {{ printf "topk(10, sum(rate(vector_component_received_events_total{component_kind=\"source\",pod_namespace=~\"$namespace\",%s=~\"$cluster\",instance=~\"$instance\"}[1m])) by(component_id,pod_name,%s)) by(%s)" $clusterLabel $clusterLabel $clusterLabel }}
+      expr: {{ printf "topk(10, sum(rate(vector_component_received_events_total{component_kind=\"source\",pod_namespace=~\"$namespace\",%s=~\"$cluster\",instance=~\"$instance\"}[$__rate_interval])) by(component_id,pod_name,%s)) by(%s)" $clusterLabel $clusterLabel $clusterLabel }}
       editorMode: code
       exemplar: false
       instant: true
@@ -254,7 +254,7 @@ panels:
     - datasource:
         type: {{ $defaultDatasource }}
         uid: $datasource
-      expr: {{ printf "topk(10, sum(rate(vector_component_received_event_bytes_total{component_kind=\"source\",pod_namespace=~\"$namespace\",%s=~\"$cluster\",instance=~\"$instance\"}[1m])) by(pod_name,component_id,%s)) by(%s)" $clusterLabel $clusterLabel $clusterLabel }}
+      expr: {{ printf "topk(10, sum(rate(vector_component_received_event_bytes_total{component_kind=\"source\",pod_namespace=~\"$namespace\",%s=~\"$cluster\",instance=~\"$instance\"}[$__rate_interval])) by(pod_name,component_id,%s)) by(%s)" $clusterLabel $clusterLabel $clusterLabel }}
       editorMode: code
       exemplar: false
       instant: true
@@ -308,7 +308,7 @@ panels:
     - datasource:
         type: {{ $defaultDatasource }}
         uid: $datasource
-      expr: {{ printf "histogram_quantile(0.95, sum(rate(vector_source_lag_time_seconds_bucket{%s=~\"$cluster\",instance=~\"$instance\"}[5m])) by(le,component_type,instance,%s))" $clusterLabel $clusterLabel }}
+      expr: {{ printf "histogram_quantile(0.95, sum(rate(vector_source_lag_time_seconds_bucket{%s=~\"$cluster\",instance=~\"$instance\"}[$__rate_interval])) by(le,component_type,instance,%s))" $clusterLabel $clusterLabel }}
       editorMode: code
       exemplar: false
       format: time_series
@@ -460,7 +460,7 @@ panels:
     - datasource:
         type: {{ $defaultDatasource }}
         uid: $datasource
-      expr: {{ printf "avg(vector_component_errors_total{component_kind=\"source\",%s=~\"$cluster\",instance=~\"$instance\"}) by(component_id,error_type,%s) or 0" $clusterLabel $clusterLabel }}
+      expr: {{ printf "avg(vector_component_errors_total{component_kind=\"source\",%s=~\"$cluster\",instance=~\"$instance\"}) by(component_id,error_type,%s)" $clusterLabel $clusterLabel }}
       editorMode: code
       exemplar: false
       format: time_series
@@ -546,7 +546,7 @@ panels:
     - datasource:
         type: {{ $defaultDatasource }}
         uid: $datasource
-      expr: {{ printf "sum(rate(vector_component_received_event_bytes_total{component_kind=\"transform\",%s=~\"$cluster\",instance=~\"$instance\"}[1m])) by(component_id,instance,%s)" $clusterLabel $clusterLabel }}
+      expr: {{ printf "sum(rate(vector_component_received_event_bytes_total{component_kind=\"transform\",%s=~\"$cluster\",instance=~\"$instance\"}[$__rate_interval])) by(component_id,instance,%s)" $clusterLabel $clusterLabel }}
       editorMode: code
       format: time_series
       group: []
@@ -696,7 +696,7 @@ panels:
     - datasource:
         type: {{ $defaultDatasource }}
         uid: $datasource
-      expr: {{ printf "avg(vector_component_errors_total{component_kind=\"transform\",%s=~\"$cluster\",instance=~\"$instance\"}) by(component_id,error_type,%s) or 0" $clusterLabel $clusterLabel }}
+      expr: {{ printf "avg(vector_component_errors_total{component_kind=\"transform\",%s=~\"$cluster\",instance=~\"$instance\"}) by(component_id,error_type,%s)" $clusterLabel $clusterLabel }}
       editorMode: code
       exemplar: false
       format: time_series
@@ -772,13 +772,13 @@ panels:
     - datasource:
         type: {{ $defaultDatasource }}
         uid: $datasource
-      expr: {{ printf "avg(vector_events_discarded_total{component_kind=\"transform\",%s=~\"$cluster\",instance=~\"$instance\"}) by(component_id,reason,%s) or 0" $clusterLabel $clusterLabel }}
+      expr: {{ printf "avg(vector_component_discarded_events_total{component_kind=\"transform\",%s=~\"$cluster\",instance=~\"$instance\"}) by(component_id,intentional,%s)" $clusterLabel $clusterLabel }}
       editorMode: code
       exemplar: false
       format: time_series
       instant: false
       interval: ""
-      legendFormat: '{{`{{`}}component_id{{`}}`}}: {{`{{`}}reason{{`}}`}}'
+      legendFormat: '{{`{{`}}component_id{{`}}`}}: intentional={{`{{`}}intentional{{`}}`}}'
       range: true
       refId: A
     datasource:
@@ -858,7 +858,7 @@ panels:
     - datasource:
         type: {{ $defaultDatasource }}
         uid: $datasource
-      expr: {{ printf "sum(rate(vector_component_received_events_total{component_kind=\"sink\",%s=~\"$cluster\",instance=~\"$instance\"}[1m])) by(component_id,instance,%s)" $clusterLabel $clusterLabel }}
+      expr: {{ printf "sum(rate(vector_component_received_events_total{component_kind=\"sink\",%s=~\"$cluster\",instance=~\"$instance\"}[$__rate_interval])) by(component_id,instance,%s)" $clusterLabel $clusterLabel }}
       editorMode: code
       legendFormat: '{{`{{`}} component_id {{`}}`}}: {{`{{`}} instance {{`}}`}}'
       range: true
@@ -929,7 +929,7 @@ panels:
     - datasource:
         type: {{ $defaultDatasource }}
         uid: $datasource
-      expr: {{ printf "sum(rate(vector_component_received_event_bytes_total{component_kind=\"sink\",%s=~\"$cluster\",instance=~\"$instance\"}[1m])) by(component_id,instance,%s)" $clusterLabel $clusterLabel }}
+      expr: {{ printf "sum(rate(vector_component_received_event_bytes_total{component_kind=\"sink\",%s=~\"$cluster\",instance=~\"$instance\"}[$__rate_interval])) by(component_id,instance,%s)" $clusterLabel $clusterLabel }}
       editorMode: code
       exemplar: false
       format: time_series
@@ -1099,7 +1099,7 @@ panels:
     - datasource:
         type: {{ $defaultDatasource }}
         uid: $datasource
-      expr: {{ printf "avg(vector_component_errors_total{component_kind=\"sink\",%s=~\"$cluster\",instance=~\"$instance\"}) by(component_id,error_type,%s) or 0" $clusterLabel $clusterLabel }}
+      expr: {{ printf "avg(vector_component_errors_total{component_kind=\"sink\",%s=~\"$cluster\",instance=~\"$instance\"}) by(component_id,error_type,%s)" $clusterLabel $clusterLabel }}
       editorMode: code
       exemplar: false
       format: time_series
