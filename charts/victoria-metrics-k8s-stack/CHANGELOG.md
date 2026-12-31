@@ -1,6 +1,7 @@
 ## Next release
 
-- TODO
+- bump grafana dependency chart to version 15.7.1 (Grafana 13.4.1).
+- bump version of alertmanager to [v0.35.1](https://github.com/prometheus/alertmanager/releases/tag/v0.35.1)
 
 ## v0.102.0
 

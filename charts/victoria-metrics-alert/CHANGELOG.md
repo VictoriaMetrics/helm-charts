@@ -2,6 +2,7 @@
 
 - respect `server.labels` and `alertmanager.persistentVolume.subPath`. Previously they were listed in values, but had no effect.
 - render `serviceAccount.name` templates with the root context, e.g. `{{ .Release.Name }}`. Previously only `{{ .helm.Release.Name }}` rendered, replace `.helm.` with `.` in custom names when upgrading.
+- bump version of alertmanager to [v0.35.1](https://github.com/prometheus/alertmanager/releases/tag/v0.35.1)
 
 ## v0.56.0
 
